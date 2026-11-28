@@ -34,6 +34,8 @@ jobs:
       - name: Package the full and partial capable firmware
         run: |
           docker run --rm -e RELEASE_COMMIT="$GITHUB_SHA" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory \
+            -e GIT_CONFIG_VALUE_0=/workspaces/project \
             -v "$PWD:/workspaces/project" -w /workspaces/project epaper-dev \
             bash -c 'bash scripts/package-firmware.sh && bash scripts/package-operator.sh && bash scripts/stage-runtime-firmware.sh'
       - name: Build runtime image
