@@ -93,3 +93,9 @@ serial failures with synthetic Wi-Fi credentials. Corrupting any one of the
 four archive segments rejects the entire package before flashing. The download
 tests cover redirects, short responses and oversized responses. These are
 host-side checks. Hardware roaming and visible frame acceptance remain open.
+
+Both ESP-IDF configurations build with local setup credentials installed before
+the access point starts advertising. A fresh display can start this path
+without station credentials. On the manager, the USB transport flags are now
+rejected by the portable serve command. Tests exercise rollback from a missing
+v0.3.0 source key, missing destination record or a changed destination endpoint.

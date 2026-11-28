@@ -68,3 +68,36 @@ func TestFailClosedOnDamagedSettings(t *testing.T) {
 		t.Fatal("bad directory")
 	}
 }
+
+func TestFailedSettingsWritePreservesPublishedIdentity(t *testing.T) {
+	dir := t.TempDir()
+	s, err := OpenSettings(dir, "paper.example:443")
+	mustSucceed(t, err)
+	pin, err := s.PinnedEndpoint()
+	mustSucceed(t, err)
+	// Simulate a volume disappearing between the first start and an edit.
+	mustSucceed(t, os.Rename(dir, dir+".offline"))
+	defer func() { mustSucceed(t, os.Rename(dir+".offline", dir)) }()
+	if s.SetAddress("paper.example:9757") == nil {
+		t.Fatal("reported success while storage offline")
+	}
+	got, err := s.PinnedEndpoint()
+	if err != nil || got != pin {
+		t.Fatal("published undurable address", err)
+	}
+}
+func TestFailedRecordReplacementRemovesPrivateTemporaryFile(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "occupied")
+	mustSucceed(t, os.Mkdir(target, 0700))
+	if saveRecord(target, identityRecord{}) == nil {
+		t.Fatal("replaced existing directory")
+	}
+	if saveRecord(filepath.Join(dir, "record"), make(chan struct{})) == nil {
+		t.Fatal("invalid record saved")
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != 1 || files[0].Name() != "occupied" {
+		t.Fatal("private temporary record retained", err)
+	}
+}

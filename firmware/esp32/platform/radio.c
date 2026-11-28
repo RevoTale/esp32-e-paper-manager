@@ -28,7 +28,7 @@ static void event(void *context, esp_event_base_t base, int32_t id, void *data) 
         else if (base == IP_EVENT) atomic_store(&online, true);
     }
 }
-bool ep_radio_open(const uint8_t config[512]) {
+static bool radio_init(void) {
     // ESP-IDF v5.5.5 Wi-Fi station APIs; credentials remain in RAM, no NVS erase.
     // https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/network/esp_wifi.html
     if (esp_netif_init() != ESP_OK || esp_event_loop_create_default() != ESP_OK ||
@@ -37,9 +37,18 @@ bool ep_radio_open(const uint8_t config[512]) {
     if (esp_wifi_init(&init) != ESP_OK) return false;
     if (esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, event, NULL) != ESP_OK ||
         esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, event, NULL) != ESP_OK) return false;
-    if (esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK || esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK ||
-        !ep_radio_configure(config) || esp_wifi_set_ps(WIFI_PS_MIN_MODEM) != ESP_OK) return false;
-    return esp_wifi_start() == ESP_OK;
+    return esp_wifi_set_storage(WIFI_STORAGE_RAM) == ESP_OK;
+}
+bool ep_radio_open(const uint8_t config[512]) {
+    return radio_init() && esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK &&
+        ep_radio_configure(config) && esp_wifi_set_ps(WIFI_PS_MIN_MODEM) == ESP_OK &&
+        esp_wifi_start() == ESP_OK;
+}
+bool ep_radio_prepare_setup(void) {
+    // Set the private AP credentials before the radio can advertise a network.
+    // The station interface is created by radio_init for the subsequent join.
+    return radio_init() && esp_netif_create_default_wifi_ap() &&
+        esp_wifi_set_mode(WIFI_MODE_AP) == ESP_OK;
 }
 bool ep_radio_configure(const uint8_t config[512]) {
     atomic_store(&online, false);

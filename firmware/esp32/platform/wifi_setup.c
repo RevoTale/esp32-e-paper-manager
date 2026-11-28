@@ -72,8 +72,8 @@ static bool receive_network(const uint8_t *cfg, const uint8_t *ap_secret, submis
     const httpd_uri_t get = {.uri="/",.method=HTTP_GET,.handler=index_page};
     const httpd_uri_t post = {.uri="/wifi",.method=HTTP_POST,.handler=submit};
     inbox = xQueueCreate(1,sizeof *msg);
-    bool ready = inbox && ap_config(cfg,ap_secret,&ap) && esp_netif_create_default_wifi_ap() &&
-        esp_wifi_set_mode(WIFI_MODE_AP) == ESP_OK && esp_wifi_set_config(WIFI_IF_AP,&ap) == ESP_OK &&
+    bool ready = inbox && ap_config(cfg,ap_secret,&ap) && ep_radio_prepare_setup() &&
+        esp_wifi_set_config(WIFI_IF_AP,&ap) == ESP_OK && esp_wifi_start() == ESP_OK &&
         httpd_start(&server,&limits) == ESP_OK && httpd_register_uri_handler(server,&get) == ESP_OK &&
         httpd_register_uri_handler(server,&post) == ESP_OK;
     mbedtls_platform_zeroize(&ap,sizeof ap);
@@ -96,7 +96,7 @@ static bool requested(void) {
 void ep_wifi_setup_boot(const ep_flash *flash, const uint8_t config[512], uint64_t generation, const uint8_t *ap_secret, bool fresh) {
     if (memcmp(config+72,"tls://",6) || !requested()) return;
     submission msg = {0};
-    if (ep_radio_open(config) && receive_network(config,ap_secret,&msg) && esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK) {
+    if (receive_network(config,ap_secret,&msg) && esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK) {
         uint8_t candidate[512]; memcpy(candidate,config,sizeof candidate);
         candidate[17] = msg.body[0]; candidate[18] = msg.body[1];
         memset(candidate+327,0,95); memcpy(candidate+327,msg.body+2,candidate[17]);

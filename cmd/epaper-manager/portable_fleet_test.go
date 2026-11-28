@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/RevoTale/esp32-e-paper-manager/internal/onboarding"
 	"github.com/RevoTale/esp32-e-paper-manager/manager"
@@ -61,7 +62,7 @@ func TestPortableProducerRoutingAndFrameState(t *testing.T) {
 		t.Fatal(r.Code)
 	}
 	checkProducerIsolation(t, call, bearer, d1, d2)
-	f.displays[id].failed.Store(true)
+	stopDisplayTransport(t, f.displays[id])
 	if r := call("PUT", "/v2/screen", d1, bearer, first.Header().Get("ETag")); r.Code != 503 {
 		t.Fatal(r.Code, r.Body)
 	}
@@ -82,5 +83,71 @@ func checkProducerIsolation(t *testing.T, call func(string, string, string, stri
 		if err := json.Unmarshal(r.Body.Bytes(), &got); err != nil || int(got.Current) != want {
 			t.Fatal(r.Code, got, err)
 		}
+	}
+}
+
+func TestPerDisplayConfigurationFailsBeforeQueueing(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	r, err := onboarding.OpenRegistry(t.TempDir())
+	mustSucceed(t, err)
+	cfg, err := parseConfig(wifiArgs())
+	mustSucceed(t, err)
+	_, b, err := r.Issue("visit", "tls://paper.example:443#"+strings.Repeat("a", 64))
+	mustSucceed(t, err)
+	key := [32]byte{1}
+	mustSucceed(t, r.Redeem(b.ID, b.Code, key))
+	f := &portableFleet{ctx: ctx, reg: r, conf: cfg.screen, token: []byte(strings.Repeat("x", 32)), displays: make(map[[16]byte]*portableScreen)}
+	defer func() { cancel(); f.workers.Wait() }()
+	for _, tc := range []struct {
+		name   string
+		change func(*screenConfig)
+	}{
+		{"unknown timezone", func(c *screenConfig) { c.timezone = "no/such_zone" }},
+		{"invalid panel", func(c *screenConfig) { c.size.Width = 0 }},
+		{"invalid full cadence", func(c *screenConfig) { c.interval = 0 }},
+		{"invalid partial cadence", func(c *screenConfig) { c.partial.enabled = true; c.partial.policy.Normal = 0 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f.conf = cfg.screen
+			tc.change(&f.conf)
+			if _, err := f.display(b.ID, key); err == nil {
+				t.Fatal("accepted invalid display configuration")
+			}
+		})
+	}
+	f.conf = cfg.screen
+	if _, err = f.display(b.ID, [32]byte{}); err == nil {
+		t.Fatal("accepted missing device identity")
+	}
+	if err = f.offer(ctx, [16]byte{2}, key, nil); err == nil {
+		t.Fatal("accepted nonexistent device")
+	}
+	live, status := f.status(b.ID)
+	if live || status.Current != 0 {
+		t.Fatal("failed configuration created a display")
+	}
+	f.token = nil
+	if _, err = f.display(b.ID, key); err == nil {
+		t.Fatal("accepted missing producer credential")
+	}
+	cancel()
+	if _, err = f.display(b.ID, key); err == nil {
+		t.Fatal("started display during shutdown")
+	}
+	f.closed = true
+	if _, err = f.display(b.ID, key); err == nil {
+		t.Fatal("reopened closed fleet")
+	}
+}
+
+func stopDisplayTransport(t *testing.T, d *portableScreen) {
+	t.Helper()
+	mustSucceed(t, d.hub.Close())
+	deadline := time.Now().Add(3 * time.Second)
+	for !d.failed.Load() {
+		if time.Now().After(deadline) {
+			t.Fatal("closed transport did not stop delivery")
+		}
+		time.Sleep(time.Millisecond)
 	}
 }

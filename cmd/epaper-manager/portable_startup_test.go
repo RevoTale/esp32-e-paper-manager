@@ -13,7 +13,7 @@ func TestPortableCommandsRejectInvalidSetupBeforeListening(t *testing.T) {
 	bad := filepath.Join(dir, "file")
 	mustSucceed(t, os.WriteFile(bad, []byte("occupied"), 0600))
 	for _, args := range [][]string{
-		{"serve", "-invalid"}, {"serve", "extra"}, {"serve", "-data", bad},
+		{"serve", "-screen-transport", "usb"}, {"serve", "-device-tls-key", "unused"}, {"serve", "-width", "0"}, {"serve", "-invalid"}, {"serve", "extra"}, {"serve", "-data", bad},
 		{"migrate-v03", "-invalid"}, {"migrate-v03", "extra"},
 		{"migrate-v03", "-data", dir, "-legacy", dir, "-mobile", dir, "-endpoint", "paper.example:9757"},
 	} {

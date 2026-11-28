@@ -31,7 +31,7 @@ func servePortable(parent context.Context, args []string) error {
 	admin := f.String("admin-listen", "127.0.0.1:8080", "private management address")
 	device := f.String("device-listen", ":9757", "device TLS listener")
 	var conf screenConfig
-	screenFlags(f, &conf)
+	displayFlags(f, &conf)
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -60,8 +60,7 @@ func servePortable(parent context.Context, args []string) error {
 		return err
 	}
 	defer clear(token)
-	ctx := parent
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	fleet := &portableFleet{ctx: ctx, conf: conf, reg: reg, token: token, displays: make(map[[16]byte]*portableScreen)}
 	handler := adminserver.New(settings, reg, "/usr/share/epaper/firmware", os.Getenv("EPAPER_ADMIN_PASSWORD"), fleet.status)
