@@ -32,7 +32,10 @@ regression/recovery checks. See [firmware instructions](firmware-release.md).
 GITHUB_TOKEN-created tags do not trigger another push workflow. Publishing is
 an explicit reusable-workflow call after versioning, with no dependence on that
 suppressed event. Main releases are serialized without cancelling publication.
-Quality remains enabled for pull requests and branch pushes.
+Quality runs directly for pull requests and non-main branch pushes. On main the
+Release workflow invokes it once before versioning. During one hosted job,
+validation and packaging share Go build and module caches. Both ESP32
+configurations use ccache on that runner. Other runs start with fresh caches.
 
 Release creation and firmware/image publication are separate operations. Use
 the release after its Release workflow succeeds and all assets and the image
