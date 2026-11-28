@@ -25,6 +25,8 @@ current independent build/test commands. Link/path normalization is ongoing.
 
 ## Decisions and history
 
+[Decision index](../DECISIONS.md)
+
 Obsolete implementation task lists are retained in Git at checkpoint
 `1b60448ddf2fd594bf3e05d3ceafc593f28412c3`, not maintained in this tree:
 [Pico/ESP32 migration plans](https://github.com/RevoTale/esp32-e-paper-manager/tree/1b60448ddf2fd594bf3e05d3ceafc593f28412c3/docs/history/remote-epaper/tasks)

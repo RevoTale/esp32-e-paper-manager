@@ -1,5 +1,7 @@
 # Simple Docker setup
 
+For the planned single-service GUI and CLI workflow, see [ADR-015](../decisions/015-portable-display-onboarding.md). The instructions below apply to v0.3.0.
+
 Prepare manager credentials once, then start the manager normally. No manual
 certificate generation, token generation, UID changes or chmod on generated
 files. ESP32 firmware and USB provisioning are separate steps.
