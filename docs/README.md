@@ -6,7 +6,8 @@ current independent build/test commands. Link/path normalization is ongoing.
 
 ## Practical guides
 
-- [Simple Docker setup](simple-setup.md)
+- [Portable display setup](portable-setup.md)
+- [Upgrade an existing v0.3.0 installation](simple-setup.md#upgrade-a-v030-mobile-installation)
 - [Container deployment](container-deployment.md)
 - [ESP32 receiver and provisioning](../firmware/esp32/README.md)
 - [Current screen API](screen-api.md)
@@ -24,6 +25,8 @@ current independent build/test commands. Link/path normalization is ongoing.
 - [Code reuse research](history/docs/epaper-code-reuse-research.md)
 
 ## Decisions and history
+
+[Decision index](../DECISIONS.md)
 
 Obsolete implementation task lists are retained in Git at checkpoint
 `1b60448ddf2fd594bf3e05d3ceafc593f28412c3`, not maintained in this tree:

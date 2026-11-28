@@ -80,6 +80,11 @@ func (h *Hub) connect(ctx context.Context, p *peer) (screendelivery.Readiness, e
 		h.disconnect()
 		return screendelivery.Readiness{}, screenclient.ErrUnsupportedRefresh
 	}
+	h.mu.Lock()
+	if !h.closed {
+		h.connected.Store(true)
+	}
+	h.mu.Unlock()
 	h.caps = caps
 	if h.floor.IsZero() {
 		h.cooldown()
@@ -175,6 +180,7 @@ func (h *Hub) cooldown() {
 func (h *Hub) ConfigureRefresh(policy refreshpolicy.Policy) error { return h.cadence.Configure(policy) }
 
 func (h *Hub) disconnect() {
+	h.connected.Store(false)
 	if h.current != nil {
 		h.drop(h.current.socket)
 		h.current = nil

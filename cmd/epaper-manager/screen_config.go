@@ -28,20 +28,24 @@ type screenConfig struct {
 }
 
 func screenFlags(f *flag.FlagSet, c *screenConfig) {
-	partialFlags(f, &c.partial)
+	displayFlags(f, c)
 	f.StringVar(&c.deviceCert, "device-tls-cert", "", "device listener TLS certificate chain")
 	f.StringVar(&c.deviceKey, "device-tls-key", "", "device listener TLS private key")
 	f.BoolVar(&c.enabled, "screen", false, "use the native Go HTML/inline-CSS screen renderer")
 	f.StringVar(&c.transport, "screen-transport", "usb", "screen delivery: usb or wifi (EPN2)")
+	f.StringVar(&c.usbWorker, "usb-worker", "", "epaperscreen executable on this USB host (EPS2 serial proxy)")
+	f.StringVar(&c.serial, "serial", "", "direct serial port; unified EPS2 firmware required")
+	f.BoolVar(&c.trusted, "trusted-html", false, "acknowledge current renderer accepts trusted authors only")
+	f.BoolVar(&c.refreshPolicy, "refresh-policy", false, "enable negotiated cadence override and urgent metadata; requires matching ESP32 firmware")
+}
+
+func displayFlags(f *flag.FlagSet, c *screenConfig) {
+	partialFlags(f, &c.partial)
 	f.StringVar(&c.timezone, "timezone", "Europe/Kiev", "USB corner time zone; Wi-Fi uses the USB-provisioned enrollment zone")
 	f.DurationVar(&c.maintenance, "maintenance-interval", 10*time.Minute, "periodic full-refresh interval, still bounded by device cooldown")
 	f.IntVar(&c.size.Width, "width", 800, "logical display width in pixels")
 	f.IntVar(&c.size.Height, "height", 480, "logical display height in pixels")
-	f.StringVar(&c.usbWorker, "usb-worker", "", "epaperscreen executable on this USB host (EPS2 serial proxy)")
-	f.StringVar(&c.serial, "serial", "", "direct serial port; unified EPS2 firmware required")
-	f.BoolVar(&c.trusted, "trusted-html", false, "acknowledge current renderer accepts trusted authors only")
 	f.DurationVar(&c.interval, "full-interval", 180*time.Second, "normal refresh interval; shorter than 180s requires refresh-policy operator override")
-	f.BoolVar(&c.refreshPolicy, "refresh-policy", false, "enable negotiated cadence override and urgent metadata; requires matching ESP32 firmware")
 	f.DurationVar(&c.urgent, "urgent-interval", 30*time.Second, "urgent refresh budget with refresh-policy; not a manufacturer safety guarantee")
 	f.DurationVar(&c.policy.Debounce, "debounce-interval", 0, "optional trailing batching interval")
 	f.DurationVar(&c.policy.MaxWait, "max-wait", 0, "optional batching ceiling, never overrides full cadence")

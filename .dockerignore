@@ -14,3 +14,12 @@ build/
 dist/
 .git
 .local*/
+!build/
+build/*
+!build/runtime-firmware/
+build/runtime-firmware/*
+!build/runtime-firmware/bootloader.bin
+!build/runtime-firmware/partition-table.bin
+!build/runtime-firmware/firmware.bin
+
+!internal/adminserver/index.html

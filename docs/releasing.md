@@ -21,6 +21,9 @@ One tag identifies all products:
 - Manager image: ghcr.io/revotale/esp32-e-paper-manager:vX.Y.Z, Linux amd64/arm64.
   Deploy by the recorded digest when reproducibility matters.
 
+The downloadable Compose file defaults to the published image tag `sha-<COMMIT>`
+from the same firmware build. Its EPAPER_IMAGE override remains available.
+
 Publishing downloads Quality's artifact from this same workflow run, checks its
 checksum and COMMIT, and verifies the tag resolves to the checked source.
 One full/partial-capable ESP32 application is distributed; full-only builds are
@@ -29,7 +32,10 @@ regression/recovery checks. See [firmware instructions](firmware-release.md).
 GITHUB_TOKEN-created tags do not trigger another push workflow. Publishing is
 an explicit reusable-workflow call after versioning, with no dependence on that
 suppressed event. Main releases are serialized without cancelling publication.
-Quality remains enabled for pull requests and branch pushes.
+Quality runs directly for pull requests and non-main branch pushes. On main the
+Release workflow invokes it once before versioning. During one hosted job,
+validation and packaging share Go build and module caches. Other runs start
+with fresh caches.
 
 Release creation and firmware/image publication are separate operations. Use
 the release after its Release workflow succeeds and all assets and the image

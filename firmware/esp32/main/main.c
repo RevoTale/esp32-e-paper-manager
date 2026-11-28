@@ -6,6 +6,10 @@
 #include "display_guard.h"
 #include "network.h"
 #include "wifi_setup.h"
+#include "bootstrap.h"
+#include "bootloader_random.h"
+#include "esp_random.h"
+#include <string.h>
 #include "esp_mac.h"
 #include "esp_task_wdt.h"
 #include "mbedtls/platform_util.h"
@@ -25,7 +29,22 @@ void app_main(void) {
     if (esp_read_mac(boot + 2, ESP_MAC_WIFI_STA) != ESP_OK) r->boot_safe = false;
     ep_put_be64(boot + 8, epoch);
     if (stored == 1) for (unsigned i = 0; i < 16; i++) id[i] = config[24 + i];
-    if (r->boot_safe && stored == 1) ep_wifi_setup_boot(&r->flash, config, generation);
+    uint8_t bootstrap[512];
+    bool packaged = r->boot_safe && ep_bootstrap_load(bootstrap);
+    if (stored == 0 && packaged) {
+        ep_bootstrap_seed(bootstrap, config);
+        memcpy(r->wifi_seed, config, sizeof r->wifi_seed);
+        // RF and ADC are still unused here; disable SAR entropy before starting either.
+        bootloader_random_enable();
+        esp_fill_random(r->wifi_seed + 40, 32);
+        bootloader_random_disable();
+    }
+
+    if (r->boot_safe && (stored == 1 || (stored == 0 && packaged))) {
+        const uint8_t *ap_secret = packaged && ep_bootstrap_matches(bootstrap, config) ? bootstrap+52 : NULL;
+        ep_wifi_setup_boot(&r->flash, config, generation, ap_secret, stored == 0);
+    }
+    mbedtls_platform_zeroize(bootstrap, sizeof bootstrap);
     ep_panel_io io = {0};
     bool recovery = ep_display_recovery_required();
     bool display_ready = ep_display_open(&io) == ESP_OK;

@@ -2,7 +2,9 @@
 set -euo pipefail
 fixture=$(mktemp -d)
 trap 'rm -r -- "$fixture"' EXIT
-mkdir "$fixture/source"
+mkdir -p "$fixture/source/bootloader" "$fixture/source/partition_table"
+printf boot > "$fixture/source/bootloader/bootloader.bin"
+printf table > "$fixture/source/partition_table/partition-table.bin"
 printf 'not-a-real-firmware\n' > "$fixture/source/epaper_receiver.bin"
 printf 'CONFIG_EP_EXPERIMENTAL_PARTIAL=y\n' > "$fixture/source/sdkconfig"
 printf 'must-not-leak\n' > "$fixture/source/enrollment.json"
@@ -13,7 +15,7 @@ bash scripts/package-firmware.sh
 mkdir "$fixture/unpacked"
 tar -xzf "$fixture/out/epaper-esp32-7in5-v2.tar.gz" -C "$fixture/unpacked"
 (cd "$fixture/unpacked" && sha256sum --check SHA256SUMS)
-test "$(find "$fixture/unpacked" -type f | wc -l)" -eq 5
+test "$(find "$fixture/unpacked" -type f | wc -l)" -eq 7
 test ! -e "$fixture/unpacked/enrollment.json"
 cmp "$fixture/source/epaper_receiver.bin" "$fixture/unpacked/firmware.bin"
 if bash scripts/package-firmware.sh; then exit 1; fi # no asset overwrite

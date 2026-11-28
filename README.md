@@ -10,12 +10,12 @@ Waveshare e-paper board over an authenticated, encrypted Wi-Fi link or USB.
 
 ## Connect a portable display
 
-1. Flash the matching receiver and enroll it once over USB. Keep the generated private `device.json`.
-2. On the server, import the enrollment and create the TLS identity for a stable DNS name or IPv4 address. Bind that identity to the screen once over USB.
-3. Start the manager with Docker Compose. Expose only its device TCP port. Your task adapter submits HTML to the private manager API.
-4. When moving the screen, enter the new Wi-Fi details from your phone. The receiver reconnects to the same manager.
+1. Start the [single-service Compose file](compose.yaml) with `EPAPER_ADMIN_PASSWORD`. Open the private GUI on port 8080. Enter the host and TCP port the display will reach.
+2. Add the display. Save its flash package and private QR card. On the USB host, flash with the release's `epaperctl`.
+3. Enter destination Wi-Fi locally on the ESP32 from a phone or USB. The manager can be on another network. Moving the display requires only new Wi-Fi details.
+4. Submit HTML through the producer API. In the GUI or CLI, check both the connection and the confirmed frame revision.
 
-Follow the [portable display setup](docs/simple-setup.md#set-up-a-mobile-candidate) for the commands. Use firmware, provisioning CLI and manager from the same build.
+See [portable setup](docs/portable-setup.md) and the [upgrade from v0.3.0](docs/simple-setup.md#upgrade-a-v030-mobile-installation).
 
 ## Developer setup
 
@@ -32,9 +32,7 @@ See [automatic releases](docs/releasing.md) and
    To move a configured ESP32 to a different server, use the
    [USB `set-manager` command](firmware/esp32/README.md#move-an-enrolled-receiver-to-another-manager)
    with compatible firmware. The same enrollment file works on the new server.
-4. Follow [simple Docker setup](docs/simple-setup.md) (or the existing
-   [bind-mount deployment](docs/container-deployment.md)) and the
-   [screen API guide](docs/screen-api.md) to submit a dashboard.
+4. Use the [portable Compose setup](docs/portable-setup.md) and [screen API guide](docs/screen-api.md) to submit a dashboard. For an existing v0.3.0 installation, see the [upgrade procedure](docs/simple-setup.md#upgrade-a-v030-mobile-installation).
 
 The current HTML API is for trusted producers and is loopback-only. E-paper
 refresh completion in logs is not a substitute for visually checking a frame.

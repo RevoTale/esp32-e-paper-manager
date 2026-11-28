@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "network.h"
+#include "wifi_usb.h"
 #include "esp_timer.h"
 #include "esp_task_wdt.h"
 #include "mbedtls/platform_util.h"
@@ -31,7 +32,14 @@ static void dispatch(ep_runtime *r, ep_source source, const ep_message *request,
     if (source == EP_NETWORK && !ep_network_live(request->connection)) return;
     if (!ep_owner_admit(&r->owner, source, request->connection, now_ms())) return;
     if (source == EP_USB) ep_network_block(true);
-    if (source == EP_USB && request->size == 512 && !memcmp(request->bytes, "EPCQ", 4)) {
+    if (source == EP_USB && request->size == EP_WIFI_REQUEST && !memcmp(request->bytes,"EPW1",4)) {
+        ep_screen_disconnect(&r->screen);
+        const uint8_t *seed = r->wifi_seed[16] ? r->wifi_seed : NULL;
+        (void)ep_wifi_usb_apply(r->boot_safe ? &r->flash : NULL,seed,request->bytes,reply->bytes);
+        // A failed flash verification may follow a committed write. Block old sessions.
+        r->network_fenced = true;
+        reply->size = EP_WIFI_REPLY;
+    } else if (source == EP_USB && request->size == 512 && !memcmp(request->bytes, "EPCQ", 4)) {
         ep_screen_disconnect(&r->screen);
         // A failed write may still change authoritative storage. Never resume
         // a network session using the old key after ANY mutation attempt.
