@@ -38,6 +38,9 @@ func (r *Registry) AcceptDevice(ctx context.Context, conn *tls.Conn, offer Offer
 	if conn.ConnectionState().Version != tls.VersionTLS13 {
 		return errors.New("device TLS 1.3 required")
 	}
+	return r.route(ctx, conn, offer)
+}
+func (r *Registry) route(ctx context.Context, conn net.Conn, offer OfferDevice) error {
 	var header [20]byte
 	if _, err := io.ReadFull(conn, header[:]); err != nil {
 		return err

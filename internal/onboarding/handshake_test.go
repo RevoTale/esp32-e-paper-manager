@@ -14,21 +14,13 @@ import (
 func TestPinnedEnrollmentThenReconnect(t *testing.T) {
 	dir := t.TempDir()
 	settings, err := OpenSettings(dir, "paper.example:9757")
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	endpoint, err := settings.PinnedEndpoint()
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	reg, err := OpenRegistry(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	_, b, err := reg.Issue("display", endpoint)
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	roots := x509.NewCertPool()
 	if !roots.AppendCertsFromPEM(settings.value.Certificate) {
 		t.Fatal("certificate")
@@ -40,9 +32,7 @@ func TestPinnedEnrollmentThenReconnect(t *testing.T) {
 	for _, first := range []bool{true, false} {
 		left, right := net.Pipe()
 		t.Cleanup(func() { _ = left.Close(); _ = right.Close() })
-		if err := right.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
-			t.Fatal(err)
-		}
+		mustSucceed(t, right.SetDeadline(time.Now().Add(5*time.Second)))
 		result := make(chan error, 1)
 		go func() {
 			result <- reg.AcceptDevice(t.Context(), tls.Server(left, server), func(_ context.Context, id [16]byte, got [32]byte, conn net.Conn) error {
@@ -57,22 +47,14 @@ func TestPinnedEnrollmentThenReconnect(t *testing.T) {
 			})
 		}()
 		c := tls.Client(right, client)
-		if _, err := c.Write(append([]byte("EPQ1"), b.ID[:]...)); err != nil {
-			t.Fatal(err)
-		}
+		writeHandshake(t, c, append([]byte("EPQ1"), b.ID[:]...))
 		if first {
 			readCode(t, c, 1)
-			if _, err := c.Write(append(b.Code[:], key[:]...)); err != nil {
-				t.Fatal(err)
-			}
+			writeHandshake(t, c, append(b.Code[:], key[:]...))
 		}
 		readCode(t, c, 2)
-		if _, err := c.Write(hello); err != nil {
-			t.Fatal(err)
-		}
-		if err := <-result; err != nil {
-			t.Fatal(err)
-		}
+		writeHandshake(t, c, hello)
+		mustSucceed(t, <-result)
 	}
 }
 
@@ -82,4 +64,17 @@ func readCode(t *testing.T, r io.Reader, want byte) {
 	if _, err := io.ReadFull(r, b[:]); err != nil || b[0] != want {
 		t.Fatalf("response %v, error %v", b, err)
 	}
+}
+
+func mustSucceed(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeHandshake(t *testing.T, w io.Writer, p []byte) {
+	t.Helper()
+	_, err := w.Write(p)
+	mustSucceed(t, err)
 }

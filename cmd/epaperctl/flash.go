@@ -24,19 +24,7 @@ func flash(args []string, out io.Writer, invoke func([]string, io.Writer) error)
 	if fs.NArg() != 1 || !localPort(*port) {
 		return errors.New("usage: epaperctl flash -port LOCAL_SERIAL_PATH DISPLAY.zip")
 	}
-	f, err := os.Open(fs.Arg(0))
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil {
-		return err
-	}
-	if !info.Mode().IsRegular() {
-		return errors.New("expected a regular package file")
-	}
-	segments, err := flashpackage.Read(f, info.Size())
+	segments, err := readPackage(fs.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -54,6 +42,22 @@ func flash(args []string, out io.Writer, invoke func([]string, io.Writer) error)
 		command = append(command, fmt.Sprintf("0x%x", s.Offset), path)
 	}
 	return invoke(command, out)
+}
+
+func readPackage(path string) ([]flashpackage.Segment, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("expected a regular package file")
+	}
+	return flashpackage.Read(f, info.Size())
 }
 
 func localPort(port string) bool {

@@ -12,7 +12,8 @@ Driver Board Rev3 with the monochrome 800×480 V2 panel.
    direct this publicly reachable TCP port to the device listener. The admin
    interface stays private. A blank password disables administration.
 3. Add a display. Download its ZIP and save or print its QR card. The initial
-   enrollment expires after 24 hours. Keep the card private for future moves.
+   enrollment expires after 24 hours. Both the ZIP and the card contain the password for the display's setup
+   network. Keep them private even after enrollment. Save the card for future moves.
 4. On the USB computer install Espressif esptool and download the release's
    epaperctl binary for its OS/architecture. Verify the published checksums.
    Rename the CLI to epaperctl and make it executable on Unix. Connect the

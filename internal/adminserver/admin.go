@@ -37,11 +37,11 @@ func New(settings *onboarding.Settings, registry *onboarding.Registry, firmwareD
 		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
 		d.DisallowUnknownFields()
 		if d.Decode(&body) != nil || !errors.Is(d.Decode(new(any)), io.EOF) {
-			http.Error(w, "invalid request", 400)
+			http.Error(w, "invalid request", http.StatusBadRequest)
 			return
 		}
 		if err := settings.SetAddress(body.Address); err != nil {
-			http.Error(w, "could not set device address", 400)
+			http.Error(w, "could not set device address", http.StatusBadRequest)
 			return
 		}
 		writeAddress(w, settings)

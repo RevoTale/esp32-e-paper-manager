@@ -14,6 +14,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"go.bug.st/serial"
 )
 
 func main() {
@@ -30,19 +32,37 @@ type operation struct {
 
 func parseOperation(words []string) (operation, error) {
 	op := operation{method: http.MethodGet}
-	switch {
-	case len(words) == 1 && words[0] == "endpoint":
-		op.path = "admin/endpoint"
-	case len(words) == 2 && words[0] == "endpoint":
-		op.method, op.path, op.payload = http.MethodPut, "admin/endpoint", map[string]string{"address": words[1]}
-	case len(words) == 2 && words[0] == "device" && words[1] == "list":
-		op.path = "admin/devices"
-	case len(words) == 3 && words[0] == "device" && words[1] == "add":
-		op.method, op.path, op.payload = http.MethodPost, "admin/devices", map[string]string{"name": words[2]}
-	case len(words) >= 3 && words[0] == "device":
-		return deviceOperation(words)
+	if len(words) == 0 {
+		return op, errors.New("expected an operation")
+	}
+	switch words[0] {
+	case "endpoint":
+		switch len(words) {
+		case 1:
+			op.path = "admin/endpoint"
+		case 2:
+			op.method, op.path, op.payload = http.MethodPut, "admin/endpoint", map[string]string{"address": words[1]}
+		default:
+			return op, errors.New("usage: endpoint [HOST:PORT]")
+		}
+	case "device":
+		return parseDevice(words)
 	default:
 		return op, errors.New("usage: epaperctl endpoint [HOST:PORT] | device list | device add NAME | device status ID | device package|card ID FILE")
+	}
+	return op, nil
+}
+func parseDevice(words []string) (operation, error) {
+	op := operation{method: http.MethodGet}
+	switch {
+	case len(words) == 2 && words[1] == "list":
+		op.path = "admin/devices"
+	case len(words) == 3 && words[1] == "add":
+		op.method, op.path, op.payload = http.MethodPost, "admin/devices", map[string]string{"name": words[2]}
+	case len(words) >= 3:
+		return deviceOperation(words)
+	default:
+		return op, errors.New("expected device list, add, status, package or card")
 	}
 	return op, nil
 }
@@ -73,7 +93,7 @@ func deviceOperation(words []string) (operation, error) {
 
 func run(args []string, getenv func(string) string, out io.Writer) error {
 	if len(args) > 0 && args[0] == "wifi" {
-		return wifi(args[1:], os.Stdin, out)
+		return wifi(args[1:], os.Stdin, out, serial.Open)
 	}
 	if len(args) > 0 && args[0] == "flash" {
 		return flash(args[1:], out, esptool)
@@ -87,11 +107,14 @@ func run(args []string, getenv func(string) string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	target, err := url.Parse(*server)
+	return op.execute(*server, getenv("EPAPER_ADMIN_PASSWORD"), out)
+}
+func (op operation) execute(server, password string, out io.Writer) error {
+	target, err := url.Parse(server)
 	if err != nil || target.Host == "" || target.User != nil || (target.Scheme != "http" && target.Scheme != "https") {
 		return errors.New("expected an HTTP or HTTPS manager URL")
 	}
-	password := getenv("EPAPER_ADMIN_PASSWORD")
+
 	if password == "" {
 		return errors.New("set EPAPER_ADMIN_PASSWORD")
 	}
@@ -107,6 +130,9 @@ func run(args []string, getenv func(string) string, out io.Writer) error {
 	}
 	req.SetBasicAuth("admin", password)
 	req.Header.Set("Content-Type", "application/json")
+	return op.send(req, out)
+}
+func (op operation) send(req *http.Request, out io.Writer) error {
 	client := http.Client{Timeout: 30 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {

@@ -20,6 +20,12 @@ import (
 )
 
 func runPortable(args []string) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return servePortable(ctx, args)
+}
+
+func servePortable(parent context.Context, args []string) error {
 	f := flag.NewFlagSet("serve", flag.ContinueOnError)
 	data := f.String("data", "/data", "persistent manager directory")
 	admin := f.String("admin-listen", "127.0.0.1:8080", "private management address")
@@ -54,8 +60,7 @@ func runPortable(args []string) error {
 		return err
 	}
 	defer clear(token)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	ctx := parent
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	fleet := &portableFleet{ctx: ctx, conf: conf, reg: reg, token: token, displays: make(map[[16]byte]*portableScreen)}
@@ -72,6 +77,7 @@ func runPortable(args []string) error {
 		err = errors.Join(err, screenStopError(<-done))
 	}
 	fleet.mu.Lock()
+	fleet.closed = true
 	fleet.mu.Unlock()
 	fleet.workers.Wait()
 	return err

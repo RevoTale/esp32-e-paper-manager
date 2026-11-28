@@ -91,7 +91,7 @@ func Read(r io.ReaderAt, size int64) ([]Segment, error) {
 	result := make([]Segment, 0, len(layout))
 	for i, spec := range layout {
 		f := z.File[i]
-		if f.Name != spec.name || f.Method != zip.Store || f.UncompressedSize64 == 0 || f.UncompressedSize64 > uint64(spec.maximum) {
+		if !spec.matches(f) {
 			return nil, errors.New("invalid flash segment")
 		}
 		data, err := readEntry(f, spec.maximum)
@@ -106,6 +106,9 @@ func Read(r io.ReaderAt, size int64) ([]Segment, error) {
 	return result, nil
 }
 
+func (s limit) matches(f *zip.File) bool {
+	return f.Name == s.name && f.Method == zip.Store && f.UncompressedSize64 > 0 && f.UncompressedSize64 <= uint64(s.maximum)
+}
 func readEntry(f *zip.File, maximum int) ([]byte, error) {
 	r, err := f.Open()
 	if err != nil {

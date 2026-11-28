@@ -21,17 +21,15 @@ func TestPersistSettings(t *testing.T) {
 			t.Fatal(address)
 		}
 	}
-	if err = s.SetAddress("paper.example:9757"); err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, s.SetAddress("paper.example:9757"))
 	pin, err := s.PinnedEndpoint()
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
+	checkRestoredEndpoint(t, dir, pin)
+}
+func checkRestoredEndpoint(t *testing.T, dir, pin string) {
+	t.Helper()
 	next, err := OpenSettings(dir, "unused.example:443")
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	restored, err := next.PinnedEndpoint()
 	if err != nil || restored != pin {
 		t.Fatal("identity not restored", err)
@@ -39,9 +37,7 @@ func TestPersistSettings(t *testing.T) {
 	if next.SetAddress(next.Address()) != nil || next.SetAddress("another.example:443") == nil {
 		t.Fatal("unexpected endpoint change")
 	}
-	if err = next.SetAddress("paper.example:443"); err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, next.SetAddress("paper.example:443"))
 	updated, err := next.PinnedEndpoint()
 	if err != nil || updated != strings.Replace(pin, ":9757#", ":443#", 1) {
 		t.Fatal("pin changed", err)
@@ -59,16 +55,12 @@ func TestFailClosedOnDamagedSettings(t *testing.T) {
 	}
 	path := filepath.Join(dir, "device-listener.json")
 	for _, content := range []string{"invalid", "{}"} {
-		if err = os.WriteFile(path, []byte(content), 0600); err != nil {
-			t.Fatal(err)
-		}
+		mustSucceed(t, os.WriteFile(path, []byte(content), 0600))
 		if _, err = OpenSettings(dir, "paper.example:443"); err == nil {
 			t.Fatal("replaced damaged settings")
 		}
 	}
-	if err = os.Chmod(path, 0644); err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, os.Chmod(path, 0644))
 	if _, err = OpenSettings(dir, ""); err == nil {
 		t.Fatal("read unsafe settings")
 	}

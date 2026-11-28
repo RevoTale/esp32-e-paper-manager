@@ -35,6 +35,10 @@ func MigrateV03(data, source, mobile, address string) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	return publishMigration(data, dest, source, enrollment, identity)
+}
+
+func publishMigration(data, dest, source string, enrollment hostprovision.Enrollment, identity identityRecord) error {
 	stage, err := os.MkdirTemp(data, ".migration-*")
 	if err != nil {
 		return err

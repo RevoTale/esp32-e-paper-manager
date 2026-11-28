@@ -29,6 +29,10 @@ func ImportAPI(source, destination string) error {
 		files[name] = data
 		defer clear(data)
 	}
+	return importCredentials(destination, c, files, names)
+}
+
+func importCredentials(destination string, c Config, files map[string][]byte, names []string) error {
 	parent, err := os.OpenRoot(filepath.Dir(destination))
 	if err != nil {
 		return err

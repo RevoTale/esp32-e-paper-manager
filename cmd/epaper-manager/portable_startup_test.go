@@ -1,0 +1,43 @@
+package main
+
+import (
+	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestPortableCommandsRejectInvalidSetupBeforeListening(t *testing.T) {
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "file")
+	mustSucceed(t, os.WriteFile(bad, []byte("occupied"), 0600))
+	for _, args := range [][]string{
+		{"serve", "-invalid"}, {"serve", "extra"}, {"serve", "-data", bad},
+		{"migrate-v03", "-invalid"}, {"migrate-v03", "extra"},
+		{"migrate-v03", "-data", dir, "-legacy", dir, "-mobile", dir, "-endpoint", "paper.example:9757"},
+	} {
+		if run(args) == nil {
+			t.Fatal("accepted invalid setup", args)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "portable")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("published incomplete migration", err)
+	}
+}
+
+func TestPortableListenerFailureStopsOtherEndpoints(t *testing.T) {
+	original := listenTCP
+	defer func() { listenTCP = original }()
+	failure := errors.New("device port occupied")
+	listenTCP = func(network, address string) (net.Listener, error) {
+		if address == ":9757" {
+			return nil, failure
+		}
+		return net.Listen(network, "127.0.0.1:0")
+	}
+	err := servePortable(t.Context(), []string{"-data", t.TempDir()})
+	if !errors.Is(err, failure) {
+		t.Fatal("lost device listener failure", err)
+	}
+}

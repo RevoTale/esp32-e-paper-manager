@@ -66,3 +66,30 @@ On an enrolled board, the journal updates only network details; retrying an
 identical configuration preserves its generation. USB confirmation means
 verified storage. Connection and frame confirmation are separate manager
 observations. ESP-IDF compiled this path; physical USB acceptance is pending.
+
+The native C provisioning test passed under AddressSanitizer/UBSan for first
+USB setup, switching networks, duplicate submission, malformed input and
+preservation of the stored manager/device identity. The Go USB receipt tests
+and migration tests passed three race-enabled runs. No hardware was written
+during these checks.
+
+The three-listener integration test ran against real ephemeral TCP ports and
+passed three times with the race detector. It verified authenticated admin
+HTTP, rejection of a producer without its bearer over verified loopback HTTPS,
+and a pinned device enrollment exchange. This also completes the earlier
+loopback check that could not be run with curl. The flash CLI test verifies
+the four permitted offsets, private temporary files and cleanup using a
+recording flasher. Hardware acceptance remains open.
+
+The clean-tree quality run passed lint, workflow validation, vulnerability
+audit and Go tests, then stopped at aggregate coverage (91.1%, required 94.6%).
+The listener and flasher tests above were added afterward; remeasure the full
+gate before publishing.
+
+The portable service test now completes EPQ1 enrollment and an EPN2 device
+handshake on the same TLS 1.3 connection, then decrypts the manager's Hello.
+Three race-enabled runs passed. The USB CLI test emulates an EPWA receipt and
+serial failures with synthetic Wi-Fi credentials. Corrupting any one of the
+four archive segments rejects the entire package before flashing. The download
+tests cover redirects, short responses and oversized responses. These are
+host-side checks. Hardware roaming and visible frame acceptance remain open.

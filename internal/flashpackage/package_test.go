@@ -11,18 +11,7 @@ import (
 )
 
 func TestPackageRoundTrip(t *testing.T) {
-	dir := t.TempDir()
-	image := append([]byte{0xe9}, make([]byte, 23)...)
-	for name, data := range map[string][]byte{"bootloader.bin": image, "firmware.bin": image, "partition-table.bin": {0xaa, 0x50}} {
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	b := onboarding.Bootstrap{ID: [16]byte{1}, Code: [32]byte{2}, SetupPassword: [16]byte{3}, Endpoint: "tls://example.org:443#" + strings.Repeat("f", 64)}
-	var buf bytes.Buffer
-	if err := Write(&buf, dir, b); err != nil {
-		t.Fatal(err)
-	}
+	buf, b := samplePackage(t)
 	parts, err := Read(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
 	if err != nil || len(parts) != 4 {
 		t.Fatal(err)
@@ -41,4 +30,21 @@ func TestPackageRoundTrip(t *testing.T) {
 			t.Fatal("invalid size")
 		}
 	}
+}
+
+func samplePackage(t *testing.T) (*bytes.Buffer, onboarding.Bootstrap) {
+	t.Helper()
+	dir := t.TempDir()
+	image := append([]byte{0xe9}, make([]byte, 23)...)
+	for name, data := range map[string][]byte{"bootloader.bin": image, "firmware.bin": image, "partition-table.bin": {0xaa, 0x50}} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b := onboarding.Bootstrap{ID: [16]byte{1}, Code: [32]byte{2}, SetupPassword: [16]byte{3}, Endpoint: "tls://example.org:443#" + strings.Repeat("f", 64)}
+	var buf bytes.Buffer
+	if err := Write(&buf, dir, b); err != nil {
+		t.Fatal(err)
+	}
+	return &buf, b
 }

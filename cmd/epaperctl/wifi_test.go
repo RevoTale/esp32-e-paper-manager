@@ -28,6 +28,10 @@ func TestUSBWiFiReceipt(t *testing.T) {
 	if _, err := wifiRequest([]byte("visiting"), []byte("tiny")); err == nil {
 		t.Fatal("short credential")
 	}
+	testReceiptCases(t, q)
+}
+func testReceiptCases(t *testing.T, q [128]byte) {
+	t.Helper()
 	for _, mode := range []string{"accepted", "declined", "other-request", "bad-crc", "short"} {
 		var reply [28]byte
 		copy(reply[:4], "EPWA")

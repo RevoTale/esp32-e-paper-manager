@@ -6,9 +6,11 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/RevoTale/esp32-e-paper-manager/engine"
@@ -23,6 +25,7 @@ type portableScreen struct {
 	hub    *screenhub.Hub
 	api    *manager.ScreenAPI
 	pump   *manager.ScreenPump
+	failed atomic.Bool
 }
 
 type portableFleet struct {
@@ -32,16 +35,23 @@ type portableFleet struct {
 	token    []byte
 	mu       sync.Mutex
 	displays map[[16]byte]*portableScreen
+	closed   bool
 	workers  sync.WaitGroup
 }
 
 func (f *portableFleet) display(id [16]byte, key [32]byte) (*portableScreen, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.closed {
+		return nil, context.Canceled
+	}
 	if err := f.ctx.Err(); err != nil {
 		return nil, err
 	}
 	if d := f.displays[id]; d != nil {
+		if d.failed.Load() {
+			return nil, errors.New("display delivery stopped")
+		}
 		return d, nil
 	}
 	d, err := f.newDisplay(id, key)
@@ -49,7 +59,13 @@ func (f *portableFleet) display(id [16]byte, key [32]byte) (*portableScreen, err
 		return nil, err
 	}
 	f.displays[id] = d
-	f.workers.Go(func() { defer func() { _ = d.hub.Close() }(); _ = d.pump.Run(f.ctx) })
+	f.workers.Go(func() {
+		defer func() { _ = d.hub.Close() }()
+		if err := d.pump.Run(f.ctx); err != nil && f.ctx.Err() == nil {
+			d.failed.Store(true)
+			slog.Error("display delivery stopped", "device", hex.EncodeToString(id[:]))
+		}
+	})
 	return d, nil
 }
 
@@ -70,6 +86,10 @@ func (f *portableFleet) newDisplay(id [16]byte, key [32]byte) (*portableScreen, 
 	if err != nil {
 		return nil, err
 	}
+	return f.withRenderer(id, key, renderer, zone)
+}
+func (f *portableFleet) withRenderer(id [16]byte, key [32]byte, renderer manager.ScreenRenderer, zone *time.Location) (*portableScreen, error) {
+	c := f.conf
 	s, err := manager.NewScreenWithOptions(renderer, c.size, c.policy, manager.ScreenOptions{Zone: zone, MaintenanceInterval: c.maintenance, Partial: c.partial.options()})
 	if err != nil {
 		return nil, err
@@ -95,7 +115,7 @@ func (f *portableFleet) newDisplay(id [16]byte, key [32]byte) (*portableScreen, 
 	if err != nil {
 		return nil, err
 	}
-	return &portableScreen{s, h, api, p}, nil
+	return &portableScreen{screen: s, hub: h, api: api, pump: p}, nil
 }
 
 func (f *portableFleet) offer(ctx context.Context, id [16]byte, key [32]byte, conn net.Conn) error {
@@ -136,7 +156,7 @@ func (f *portableFleet) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	d, err := f.display(id, key)
 	if err != nil {
-		http.Error(w, "display unavailable", 503)
+		http.Error(w, "display unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	d.api.ServeHTTP(w, r)

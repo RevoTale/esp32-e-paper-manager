@@ -19,7 +19,9 @@ import (
 )
 
 // Wi-Fi credentials travel only over the operator-selected local serial port.
-func wifi(args []string, stdin *os.File, out io.Writer) error {
+type openSerial func(string, *serial.Mode) (serial.Port, error)
+
+func wifi(args []string, stdin *os.File, out io.Writer, open openSerial) error {
 	f := flag.NewFlagSet("wifi", flag.ContinueOnError)
 	port := f.String("port", "", "local serial device")
 	ssid := f.String("ssid", "", "destination Wi-Fi name")
@@ -40,7 +42,10 @@ func wifi(args []string, stdin *os.File, out io.Writer) error {
 		return err
 	}
 	defer clear(packet[:])
-	device, err := serial.Open(*port, &serial.Mode{BaudRate: 115200, InitialStatusBits: &serial.ModemOutputBits{}})
+	return sendWiFi(*port, packet[:], out, open)
+}
+func sendWiFi(port string, packet []byte, out io.Writer, open openSerial) error {
+	device, err := open(port, &serial.Mode{BaudRate: 115200, InitialStatusBits: &serial.ModemOutputBits{}})
 	if err != nil {
 		return err
 	}
@@ -112,6 +117,9 @@ func wifiExchange(port io.ReadWriter, q []byte, until time.Time) error {
 		}
 		n += got
 	}
+	return verifyWiFiReply(reply[:], q)
+}
+func verifyWiFiReply(reply, q []byte) error {
 	if string(reply[:4]) != "EPWA" || subtle.ConstantTimeCompare(reply[4:20], q[4:20]) != 1 ||
 		binary.BigEndian.Uint32(reply[24:]) != crc32.ChecksumIEEE(reply[:24]) || !bytes.Equal(reply[21:24], []byte{0, 0, 0}) {
 		return errors.New("invalid USB confirmation")

@@ -15,24 +15,16 @@ import (
 func TestPortableProducerRoutingAndFrameState(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	reg, err := onboarding.OpenRegistry(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	cfg, err := parseConfig(wifiArgs())
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	f := &portableFleet{ctx: ctx, reg: reg, token: []byte(strings.Repeat("a", 32)), conf: cfg.screen, displays: make(map[[16]byte]*portableScreen)}
 	defer func() { cancel(); f.workers.Wait() }()
 	const endpoint = "tls://paper.example:9757#"
 	issue := func() (string, [16]byte) {
 		d, b, e := reg.Issue("studio", endpoint+strings.Repeat("a", 64))
-		if e != nil {
-			t.Fatal(e)
-		}
-		if e = reg.Redeem(b.ID, b.Code, [32]byte{1}); e != nil {
-			t.Fatal(e)
-		}
+		mustSucceed(t, e)
+		mustSucceed(t, reg.Redeem(b.ID, b.Code, [32]byte{1}))
 		return d.ID, b.ID
 	}
 	call := func(method, path, target, bearer, tag string) *httptest.ResponseRecorder {
@@ -68,6 +60,22 @@ func TestPortableProducerRoutingAndFrameState(t *testing.T) {
 	if r := call("GET", "/v2/screen", "", bearer, ""); r.Code != 409 {
 		t.Fatal(r.Code)
 	}
+	checkProducerIsolation(t, call, bearer, d1, d2)
+	f.displays[id].failed.Store(true)
+	if r := call("PUT", "/v2/screen", d1, bearer, first.Header().Get("ETag")); r.Code != 503 {
+		t.Fatal(r.Code, r.Body)
+	}
+}
+
+func mustSucceed(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkProducerIsolation(t *testing.T, call func(string, string, string, string, string) *httptest.ResponseRecorder, bearer, d1, d2 string) {
+	t.Helper()
 	for device, want := range map[string]int{d1: 1, d2: 0} {
 		r := call("GET", "/v2/screen/status", device, bearer, "")
 		var got manager.ScreenStatus

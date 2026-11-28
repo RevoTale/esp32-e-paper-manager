@@ -15,22 +15,16 @@ import (
 
 func TestAdminEndpointRoundTrip(t *testing.T) {
 	s, err := onboarding.OpenSettings(t.TempDir(), "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	registry, err := onboarding.OpenRegistry(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	server := httptest.NewServer(adminserver.New(s, registry, t.TempDir(), "test-only", nil))
 	defer server.Close()
 	var out bytes.Buffer
 	command := func(password string, args ...string) error {
 		return run(append([]string{"-server", server.URL}, args...), func(string) string { return password }, &out)
 	}
-	if err = command("test-only", "endpoint", "paper.example:9757"); err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, command("test-only", "endpoint", "paper.example:9757"))
 	out.Reset()
 	if err = command("test-only", "endpoint"); err != nil || !strings.Contains(out.String(), "paper.example:9757") {
 		t.Fatal(out.String(), err)
@@ -48,13 +42,9 @@ func TestAdminEndpointRoundTrip(t *testing.T) {
 func TestOperatorCanFindDisplayAfterReload(t *testing.T) {
 	dir := t.TempDir()
 	settings, err := onboarding.OpenSettings(dir, "paper.example:443")
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	registry, err := onboarding.OpenRegistry(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, err)
 	server := httptest.NewServer(adminserver.New(settings, registry, dir, "local-only", nil))
 	defer server.Close()
 	var out bytes.Buffer
@@ -62,13 +52,9 @@ func TestOperatorCanFindDisplayAfterReload(t *testing.T) {
 		out.Reset()
 		return run(append([]string{"-server", server.URL, "device"}, args...), func(string) string { return "local-only" }, &out)
 	}
-	if err := call("add", "studio"); err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, call("add", "studio"))
 	var added onboarding.Device
-	if err := json.Unmarshal(out.Bytes(), &added); err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, json.Unmarshal(out.Bytes(), &added))
 	if err := call("list"); err != nil || !strings.Contains(out.String(), added.ID) {
 		t.Fatal(out.String(), err)
 	}
@@ -76,9 +62,7 @@ func TestOperatorCanFindDisplayAfterReload(t *testing.T) {
 		t.Fatal(out.String(), err)
 	}
 	card := filepath.Join(dir, "card.png")
-	if err := call("card", added.ID, card); err != nil {
-		t.Fatal(err)
-	}
+	mustSucceed(t, call("card", added.ID, card))
 	info, err := os.Stat(card)
 	if err != nil || info.Mode().Perm() != 0600 {
 		t.Fatal("private card", err)
@@ -88,5 +72,12 @@ func TestOperatorCanFindDisplayAfterReload(t *testing.T) {
 	}
 	if call("package", added.ID, filepath.Join(dir, "pack")) == nil {
 		t.Fatal("missing firmware")
+	}
+}
+
+func mustSucceed(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
 	}
 }

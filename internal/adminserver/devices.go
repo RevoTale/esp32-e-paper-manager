@@ -30,7 +30,7 @@ func (d devices) routes(m *http.ServeMux) {
 
 func (d devices) issue(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Content-Type") != "application/json" {
-		http.Error(w, "expected application/json", 415)
+		http.Error(w, "expected application/json", http.StatusUnsupportedMediaType)
 		return
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
@@ -39,17 +39,17 @@ func (d devices) issue(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 	}
 	if dec.Decode(&req) != nil || dec.Decode(new(any)) != io.EOF {
-		http.Error(w, "invalid request", 400)
+		http.Error(w, "invalid request", http.StatusBadRequest)
 		return
 	}
 	endpoint, err := d.settings.PinnedEndpoint()
 	if err != nil {
-		http.Error(w, "set the device-facing address first", 409)
+		http.Error(w, "set the device-facing address first", http.StatusConflict)
 		return
 	}
 	device, _, err := d.registry.Issue(req.Name, endpoint)
 	if err != nil {
-		http.Error(w, "unable to create display", 400)
+		http.Error(w, "unable to create display", http.StatusBadRequest)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -90,7 +90,7 @@ func (d devices) status(w http.ResponseWriter, r *http.Request) {
 func (d devices) list(w http.ResponseWriter, _ *http.Request) {
 	all, err := d.registry.List()
 	if err != nil {
-		http.Error(w, "could not list displays", 500)
+		http.Error(w, "could not list displays", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -101,7 +101,7 @@ func (d devices) pending(w http.ResponseWriter, r *http.Request) (onboarding.Boo
 	id, ok := deviceID(r)
 	b, err := d.registry.Pending(id)
 	if !ok || err != nil {
-		http.Error(w, "package unavailable", 404)
+		http.Error(w, "package unavailable", http.StatusNotFound)
 		return onboarding.Bootstrap{}, false
 	}
 	return b, true
@@ -114,7 +114,7 @@ func (d devices) download(w http.ResponseWriter, r *http.Request) {
 	}
 	var buf bytes.Buffer
 	if err := flashpackage.Write(&buf, d.firmwareDir, b); err != nil {
-		http.Error(w, "release firmware unavailable", 503)
+		http.Error(w, "release firmware unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
@@ -129,7 +129,7 @@ func (d devices) card(w http.ResponseWriter, r *http.Request) {
 	}
 	png, err := qrcode.Encode(b.WiFiQR(), qrcode.Medium, 384)
 	if err != nil {
-		http.Error(w, "could not generate card", 500)
+		http.Error(w, "could not generate card", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "image/png")
