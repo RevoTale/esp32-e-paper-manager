@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/RevoTale/esp32-e-paper-manager/internal/onboarding"
+	"github.com/RevoTale/esp32-e-paper-manager/internal/bootstrap"
 )
 
 func TestPackageRoundTrip(t *testing.T) {
@@ -21,7 +21,7 @@ func TestPackageRoundTrip(t *testing.T) {
 			t.Fatal("flash map mismatch")
 		}
 	}
-	got, err := onboarding.ParseBootstrap(parts[3].Data)
+	got, err := bootstrap.Parse(parts[3].Data)
 	if err != nil || got != b {
 		t.Fatal("wrong personalization")
 	}
@@ -32,7 +32,7 @@ func TestPackageRoundTrip(t *testing.T) {
 	}
 }
 
-func samplePackage(t *testing.T) (*bytes.Buffer, onboarding.Bootstrap) {
+func samplePackage(t *testing.T) (*bytes.Buffer, bootstrap.Record) {
 	t.Helper()
 	dir := t.TempDir()
 	image := append([]byte{0xe9}, make([]byte, 23)...)
@@ -41,7 +41,7 @@ func samplePackage(t *testing.T) (*bytes.Buffer, onboarding.Bootstrap) {
 			t.Fatal(err)
 		}
 	}
-	b := onboarding.Bootstrap{ID: [16]byte{1}, Code: [32]byte{2}, SetupPassword: [16]byte{3}, Endpoint: "tls://example.org:443#" + strings.Repeat("f", 64)}
+	b := bootstrap.Record{ID: [16]byte{1}, Code: [32]byte{2}, SetupPassword: [16]byte{3}, Endpoint: "tls://example.org:443#" + strings.Repeat("f", 64)}
 	var buf bytes.Buffer
 	if err := Write(&buf, dir, b); err != nil {
 		t.Fatal(err)

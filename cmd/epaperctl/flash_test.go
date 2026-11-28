@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RevoTale/esp32-e-paper-manager/internal/bootstrap"
 	"github.com/RevoTale/esp32-e-paper-manager/internal/flashpackage"
-	"github.com/RevoTale/esp32-e-paper-manager/internal/onboarding"
 )
 
 func sampleArchive(t *testing.T) string {
@@ -20,7 +20,7 @@ func sampleArchive(t *testing.T) string {
 	for name, data := range map[string][]byte{"bootloader.bin": img, "firmware.bin": img, "partition-table.bin": {0xaa, 0x50}} {
 		mustSucceed(t, os.WriteFile(filepath.Join(dir, name), data, 0600))
 	}
-	b := onboarding.Bootstrap{ID: [16]byte{1}, Code: [32]byte{9}, SetupPassword: [16]byte{7}, Endpoint: "tls://paper.example:443#" + strings.Repeat("d", 64)}
+	b := bootstrap.Record{ID: [16]byte{1}, Code: [32]byte{9}, SetupPassword: [16]byte{7}, Endpoint: "tls://paper.example:443#" + strings.Repeat("d", 64)}
 	var buf bytes.Buffer
 	mustSucceed(t, flashpackage.Write(&buf, dir, b))
 	dest := filepath.Join(dir, "display.zip")

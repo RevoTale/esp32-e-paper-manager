@@ -18,7 +18,7 @@ The steps below update only the application on an already compatible layout.
 
 Never use erase-all or a padded whole-flash image. Provisioning/epoch state at
 `0x3fc000..0x3fffff` and NVS are not included. Partial remains an explicit
-manager opt-in (`-refresh-policy -experimental-partial`); full-only operation
+manager opt-in (`serve -experimental-partial`, or `-refresh-policy -experimental-partial` in the legacy mode); full-only operation
 uses the same application. Keep the consecutive-partial and periodic-full rules.
 
 The user accepted the working prototype on October1. The interrupted soak test

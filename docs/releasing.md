@@ -21,6 +21,9 @@ One tag identifies all products:
 - Manager image: ghcr.io/revotale/esp32-e-paper-manager:vX.Y.Z, Linux amd64/arm64.
   Deploy by the recorded digest when reproducibility matters.
 
+The downloadable Compose file defaults to the published image tag `sha-<COMMIT>`
+from the same firmware build. Its EPAPER_IMAGE override remains available.
+
 Publishing downloads Quality's artifact from this same workflow run, checks its
 checksum and COMMIT, and verifies the tag resolves to the checked source.
 One full/partial-capable ESP32 application is distributed; full-only builds are

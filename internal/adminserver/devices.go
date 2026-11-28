@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/RevoTale/esp32-e-paper-manager/internal/bootstrap"
 	"github.com/RevoTale/esp32-e-paper-manager/manager"
 	"io"
 	"net/http"
@@ -97,12 +98,12 @@ func (d devices) list(w http.ResponseWriter, _ *http.Request) {
 	_ = json.NewEncoder(w).Encode(all)
 }
 
-func (d devices) pending(w http.ResponseWriter, r *http.Request) (onboarding.Bootstrap, bool) {
+func (d devices) pending(w http.ResponseWriter, r *http.Request) (bootstrap.Record, bool) {
 	id, ok := deviceID(r)
 	b, err := d.registry.Pending(id)
 	if !ok || err != nil {
 		http.Error(w, "package unavailable", http.StatusNotFound)
-		return onboarding.Bootstrap{}, false
+		return bootstrap.Record{}, false
 	}
 	return b, true
 }

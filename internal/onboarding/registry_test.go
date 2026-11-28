@@ -2,6 +2,7 @@ package onboarding
 
 import (
 	"bytes"
+	"github.com/RevoTale/esp32-e-paper-manager/internal/bootstrap"
 	"os"
 	"strings"
 	"sync"
@@ -26,7 +27,7 @@ func TestRedeemSurvivesLostReplyAndRestart(t *testing.T) {
 	assertSingleRedemption(t, r, b, key)
 	assertRedeemedOnRestart(t, dir, b, key)
 }
-func assertRedeemedOnRestart(t *testing.T, dir string, b Bootstrap, key [32]byte) {
+func assertRedeemedOnRestart(t *testing.T, dir string, b bootstrap.Record, key [32]byte) {
 	t.Helper()
 	other, err := OpenRegistry(dir)
 	mustSucceed(t, err)
@@ -68,7 +69,7 @@ func TestExpiryAtDeadline(t *testing.T) {
 	}
 }
 
-func assertSingleRedemption(t *testing.T, r *Registry, b Bootstrap, key [32]byte) {
+func assertSingleRedemption(t *testing.T, r *Registry, b bootstrap.Record, key [32]byte) {
 	t.Helper()
 	var winners atomic.Int32
 	var wg sync.WaitGroup

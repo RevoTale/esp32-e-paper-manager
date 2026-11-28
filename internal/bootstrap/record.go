@@ -1,4 +1,4 @@
-package onboarding
+package bootstrap
 
 import (
 	"bytes"
@@ -9,23 +9,23 @@ import (
 	"github.com/RevoTale/esp32-e-paper-manager/provision"
 )
 
-// Bootstrap is the device-specific part of a factory package. No Wi-Fi
+// Record is the device-specific part of a factory package. No Wi-Fi
 // network, manager private key or durable device credential belongs here.
-type Bootstrap struct {
+type Record struct {
 	ID            [16]byte
 	Code          [32]byte
 	SetupPassword [16]byte
 	Endpoint      string
 }
 
-const BootstrapSize = 512
+const Size = 512
 
-func (b Bootstrap) MarshalBinary() ([]byte, error) {
+func (b Record) MarshalBinary() ([]byte, error) {
 	if b.ID == ([16]byte{}) || b.Code == ([32]byte{}) || b.SetupPassword == ([16]byte{}) ||
 		!strings.HasPrefix(b.Endpoint, "tls://") || !provision.ValidESP32Endpoint(b.Endpoint) {
 		return nil, errors.New("invalid receiver bootstrap")
 	}
-	out := make([]byte, BootstrapSize)
+	out := make([]byte, Size)
 	copy(out, "EPB1")
 	copy(out[4:20], b.ID[:])
 	copy(out[20:52], b.Code[:])
@@ -35,9 +35,9 @@ func (b Bootstrap) MarshalBinary() ([]byte, error) {
 	return out, nil
 }
 
-func ParseBootstrap(raw []byte) (Bootstrap, error) {
-	var b Bootstrap
-	if len(raw) != BootstrapSize || !bytes.Equal(raw[:4], []byte("EPB1")) {
+func Parse(raw []byte) (Record, error) {
+	var b Record
+	if len(raw) != Size || !bytes.Equal(raw[:4], []byte("EPB1")) {
 		return b, errors.New("unexpected bootstrap format")
 	}
 	copy(b.ID[:], raw[4:20])
@@ -46,13 +46,13 @@ func ParseBootstrap(raw []byte) (Bootstrap, error) {
 	b.Endpoint = string(raw[69 : 69+int(raw[68])])
 	canonical, err := b.MarshalBinary()
 	if err != nil || !bytes.Equal(canonical, raw) {
-		return Bootstrap{}, errors.New("invalid bootstrap record")
+		return Record{}, errors.New("invalid bootstrap record")
 	}
 	return b, nil
 }
 
 // WiFiQR encodes only the credentials of the receiver's temporary local AP.
 // Both varying fields are hex digits and need no Wi-Fi QR escaping.
-func (b Bootstrap) WiFiQR() string {
+func (b Record) WiFiQR() string {
 	return "WIFI:T:WPA;S:Epaper-" + hex.EncodeToString(b.ID[:3]) + ";P:" + hex.EncodeToString(b.SetupPassword[:]) + ";;"
 }

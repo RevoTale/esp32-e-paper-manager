@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/RevoTale/esp32-e-paper-manager/internal/bootstrap"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,7 +34,7 @@ type Device struct {
 }
 type deviceRecord struct {
 	Device  Device
-	Pending *Bootstrap `json:",omitempty"`
+	Pending *bootstrap.Record `json:",omitempty"`
 	Expires time.Time
 	Key     [32]byte
 }
@@ -46,29 +47,29 @@ func OpenRegistry(directory string) (*Registry, error) {
 	return &Registry{dir: path, now: time.Now}, nil
 }
 
-func (r *Registry) Issue(name, endpoint string) (Device, Bootstrap, error) {
+func (r *Registry) Issue(name, endpoint string) (Device, bootstrap.Record, error) {
 	if strings.TrimSpace(name) == "" || len(name) > 80 || !utf8.ValidString(name) || strings.ContainsAny(name, "\x00\r\n") {
-		return Device{}, Bootstrap{}, errors.New("invalid display name")
+		return Device{}, bootstrap.Record{}, errors.New("invalid display name")
 	}
-	b := Bootstrap{Endpoint: endpoint}
+	b := bootstrap.Record{Endpoint: endpoint}
 	for _, dst := range [][]byte{b.ID[:], b.Code[:], b.SetupPassword[:]} {
 		if _, err := rand.Read(dst); err != nil {
-			return Device{}, Bootstrap{}, err
+			return Device{}, bootstrap.Record{}, err
 		}
 	}
 	if _, err := b.MarshalBinary(); err != nil {
-		return Device{}, Bootstrap{}, err
+		return Device{}, bootstrap.Record{}, err
 	}
 	d := Device{ID: hex.EncodeToString(b.ID[:]), Name: name}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	path := r.path(b.ID)
 	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
-		return Device{}, Bootstrap{}, ErrEnrollment
+		return Device{}, bootstrap.Record{}, ErrEnrollment
 	}
 	record := deviceRecord{Device: d, Pending: &b, Expires: r.now().Add(24 * time.Hour)}
 	if err := saveRecord(path, record); err != nil {
-		return Device{}, Bootstrap{}, err
+		return Device{}, bootstrap.Record{}, err
 	}
 	return d, b, nil
 }
@@ -90,12 +91,12 @@ func (r *Registry) read(id [16]byte) (deviceRecord, error) {
 	return record, nil
 }
 
-func (r *Registry) Pending(id [16]byte) (Bootstrap, error) {
+func (r *Registry) Pending(id [16]byte) (bootstrap.Record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	record, err := r.read(id)
 	if err != nil || record.Pending == nil || !r.now().Before(record.Expires) {
-		return Bootstrap{}, ErrEnrollment
+		return bootstrap.Record{}, ErrEnrollment
 	}
 	return *record.Pending, nil
 }

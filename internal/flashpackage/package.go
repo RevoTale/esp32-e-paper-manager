@@ -11,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/RevoTale/esp32-e-paper-manager/internal/onboarding"
+	"github.com/RevoTale/esp32-e-paper-manager/internal/bootstrap"
 )
 
 const MaxPackageBytes = 4 << 20
@@ -30,12 +30,12 @@ var layout = [...]limit{
 	{"bootloader.bin", 0x1000, 0x7000},
 	{"partition-table.bin", 0x8000, 0x1000},
 	{"firmware.bin", 0x10000, 0x3e0000},
-	{"bootstrap.bin", 0x3f0000, onboarding.BootstrapSize},
+	{"bootstrap.bin", 0x3f0000, bootstrap.Size},
 }
 
 // Write uses public, release-matched binaries installed in the manager image.
-func Write(out io.Writer, directory string, bootstrap onboarding.Bootstrap) error {
-	raw, err := bootstrap.MarshalBinary()
+func Write(out io.Writer, directory string, record bootstrap.Record) error {
+	raw, err := record.MarshalBinary()
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ func readEntry(f *zip.File, maximum int) ([]byte, error) {
 func validateSegment(name string, data []byte) error {
 	switch name {
 	case "bootstrap.bin":
-		_, err := onboarding.ParseBootstrap(data)
+		_, err := bootstrap.Parse(data)
 		return err
 	case "partition-table.bin":
 		if !bytes.HasPrefix(data, []byte{0xaa, 0x50}) {

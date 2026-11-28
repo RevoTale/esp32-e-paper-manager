@@ -3,6 +3,7 @@ package onboarding
 import (
 	"bytes"
 	"context"
+	"github.com/RevoTale/esp32-e-paper-manager/internal/bootstrap"
 	"io"
 	"net"
 	"os"
@@ -11,7 +12,7 @@ import (
 	"testing"
 )
 
-func pendingTestDisplay(t *testing.T, r *Registry) Bootstrap {
+func pendingTestDisplay(t *testing.T, r *Registry) bootstrap.Record {
 	t.Helper()
 	_, b, err := r.Issue("room", "tls://paper.example:443#"+strings.Repeat("e", 64))
 	mustSucceed(t, err)

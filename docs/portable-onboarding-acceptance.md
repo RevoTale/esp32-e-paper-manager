@@ -111,3 +111,10 @@ loopback ports and Docker's existing bridge. No traffic went to a physical
 display. Both the release archive and its internal firmware checksums passed.
 The Go quality checks recorded 94.6% aggregate coverage on each of three runs
 and 90.4% changed-line coverage against the v0.3.0 base.
+
+The initial Windows/amd64 CLI cross-build pulled in Unix credential ownership
+checks through the flash package reader. The portable bootstrap record now
+depends only on the provisioning format. All five operator binaries cross-built
+and passed the release manifest checksum check. Execution on Windows remains
+unverified. The packaged Compose file selects the image tagged with the same
+source commit as the firmware.

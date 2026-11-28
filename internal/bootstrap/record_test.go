@@ -1,4 +1,4 @@
-package onboarding
+package bootstrap
 
 import (
 	"strings"
@@ -6,12 +6,12 @@ import (
 )
 
 func TestBootstrapRecord(t *testing.T) {
-	b := Bootstrap{ID: [16]byte{1, 2, 3}, Code: [32]byte{2}, SetupPassword: [16]byte{3}, Endpoint: "tls://paper.example:9757#" + strings.Repeat("a", 64)}
+	b := Record{ID: [16]byte{1, 2, 3}, Code: [32]byte{2}, SetupPassword: [16]byte{3}, Endpoint: "tls://paper.example:9757#" + strings.Repeat("a", 64)}
 	raw, err := b.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := ParseBootstrap(raw)
+	got, err := Parse(raw)
 	if err != nil || got != b {
 		t.Fatal("bootstrap round trip", err)
 	}
@@ -28,11 +28,11 @@ func TestBootstrapRecord(t *testing.T) {
 				bad[index] = 1
 			}
 		}
-		if _, err = ParseBootstrap(bad); err == nil {
+		if _, err = Parse(bad); err == nil {
 			t.Errorf("accepted damaged record at %d", index)
 		}
 	}
-	if _, err = ParseBootstrap(raw[:3]); err == nil {
+	if _, err = Parse(raw[:3]); err == nil {
 		t.Fatal("accepted truncated record")
 	}
 }
