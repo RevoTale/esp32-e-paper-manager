@@ -23,6 +23,19 @@ type Config struct {
 	random     io.Reader
 }
 
+// PrepareAPI creates loopback producer credentials in a new volume or verifies
+// the originals on restart. Per-display keys belong to the enrollment registry.
+func PrepareAPI(directory string) error {
+	return prepare(Config{Directory: directory, UID: -1, GID: -1}, nil)
+}
+
+func credentialFiles(enrollment []byte) []string {
+	if enrollment == nil {
+		return filenames[1:]
+	}
+	return filenames
+}
+
 func (c Config) entropy() io.Reader {
 	if c.random != nil {
 		return c.random
@@ -82,13 +95,18 @@ func create(parent *os.Root, name string, c Config, enrollment []byte) error {
 			clear(data)
 		}
 	}()
+	return publishCredentials(parent, name, c, files, credentialFiles(enrollment))
+}
+
+func publishCredentials(parent *os.Root, name string, c Config, files map[string][]byte, names []string) error {
+	var err error
 	stage := ".setup-" + rand.Text()
 	if err = parent.Mkdir(stage, 0o700); err != nil {
 		return err
 	}
 	// Only remove the exact generated files and directory, never an input path.
 	defer cleanupStage(parent, stage)
-	for _, file := range filenames {
+	for _, file := range names {
 		if err = writePrivate(parent, filepath.Join(stage, file), files[file], c); err != nil {
 			return err
 		}
@@ -171,7 +189,7 @@ func validateExisting(parent *os.Root, name string, c Config, enrollment []byte)
 	}
 	defer func() { _ = root.Close() }()
 	files := make(map[string][]byte)
-	for _, file := range filenames {
+	for _, file := range credentialFiles(enrollment) {
 		files[file], err = readExisting(root, file, c)
 		if err != nil {
 			return err

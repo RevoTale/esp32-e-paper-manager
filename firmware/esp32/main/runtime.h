@@ -4,6 +4,7 @@
 #include "panel75.h"
 typedef struct {
     ep_flash flash;
+    uint8_t wifi_seed[512];
     ep_screen screen;
     ep_owner owner;
     ep_panel75 panel;

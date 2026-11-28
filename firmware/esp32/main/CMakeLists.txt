@@ -1,5 +1,5 @@
 idf_component_register(SRCS "main.c" "runtime.c" "../core/bytes.c" "../core/epoch.c"
-    "../core/config.c" "../core/provision.c" "../core/wire.c"
+    "../platform/bootstrap.c" "../core/wifi_usb.c" "../core/config.c" "../core/provision.c" "../core/wire.c"
     "../core/secure.c" "../core/secure_record.c" "../core/screen.c"
     "../core/screen_frame.c" "../core/screen_reply.c" "../platform/storage.c" "../platform/uart.c"
     "../core/screen_region.c" "../core/region.c"
@@ -9,7 +9,7 @@ idf_component_register(SRCS "main.c" "runtime.c" "../core/bytes.c" "../core/epoc
     "../platform/channel.c" "../platform/usb_receiver.c" "../platform/display_guard.c"
     "../platform/network.c" "../platform/net_io.c" "../platform/device_tls.c" "../platform/wifi_setup.c" "../platform/radio.c"
     INCLUDE_DIRS "../core" "../platform"
-    REQUIRES esp_http_server esp_partition spi_flash esp_driver_uart esp_timer mbedtls esp_driver_spi esp_driver_gpio
+    REQUIRES bootloader_support esp_http_server esp_partition spi_flash esp_driver_uart esp_timer mbedtls esp_driver_spi esp_driver_gpio
         esp_wifi esp_event esp_netif lwip esp_system esp_hw_support)
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Werror -Wconversion)
 

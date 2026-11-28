@@ -141,3 +141,11 @@ bool ep_config_save_wifi(const ep_flash *flash, const uint8_t candidate[PAGE], u
     return !save(flash,candidate,stored) && ep_config_load(flash,current,&stored) == 1 &&
         stored == generation + 1 && !memcmp(current+16,candidate+16,470);
 }
+
+bool ep_config_create_wifi(const ep_flash *flash, const uint8_t candidate[PAGE]) {
+    uint8_t stored[PAGE];
+    uint64_t generation;
+    if (!ep_config_valid(candidate) || ep_config_load(flash, stored, &generation) != 0) return false;
+    return !save(flash, candidate, 0) && ep_config_load(flash, stored, &generation) == 1 &&
+        generation == 1 && !memcmp(stored+16, candidate+16, 470);
+}

@@ -1,4 +1,5 @@
 #include "network.h"
+#include "bootstrap.h"
 #include "net_io.h"
 #include "device_tls.h"
 #include "radio.h"
@@ -67,6 +68,30 @@ static bool read_bytes(int fd, void *p, size_t n, int64_t deadline, uint64_t con
 static bool write_bytes(int fd, void *p, size_t n, int64_t deadline, uint64_t connection) {
     return pin ? ep_tls_transfer(fd, p, n, deadline, connection, true) : ep_net_write(fd, p, n, deadline, connection);
 }
+static bool bootstrap_checked;
+static bool check_bootstrap(int fd, uint64_t connection) {
+    uint8_t raw[512], query[20] = {'E','P','Q','1'}, reply = 0;
+    if (bootstrap_checked || !pin) return true;
+    // A later USB trust change must never disclose the old bootstrap credential.
+    bool same = ep_bootstrap_load(raw) && ep_bootstrap_matches(raw, net.config) &&
+        raw[68] == net.config[21] && !memcmp(raw + 69, net.config + 72, raw[68]);
+    bool ok = true;
+    if (same) {
+        memcpy(query + 4, net.config + 24, 16);
+        int64_t deadline = esp_timer_get_time() + 15000000;
+        ok = write_bytes(fd, query, sizeof query, deadline, connection) &&
+            read_bytes(fd, &reply, 1, deadline, connection);
+        if (ok && reply == 1) {
+            ok = write_bytes(fd, raw + 20, 32, deadline, connection) &&
+                write_bytes(fd, net.config + 40, 32, deadline, connection) &&
+                read_bytes(fd, &reply, 1, deadline, connection);
+        }
+        ok = ok && reply == 2;
+    }
+    mbedtls_platform_zeroize(raw, sizeof raw);
+    bootstrap_checked = ok;
+    return ok;
+}
 static bool authenticate(int fd, uint64_t connection, ep_secure *session) {
     uint8_t preface[20] = {'E', 'P', 'N', '2'}, challenge[56], auth[72];
     memcpy(preface + 4, net.config + 24, 16);
@@ -102,7 +127,8 @@ static void run_connection(const char *host, const char *port, uint64_t connecti
     int fd = ep_net_dial(host, port, connection);
     if (fd < 0) return;
     ep_secure session = {0}; state(4);
-    if ((!pin || ep_tls_start(fd, host, pin, connection)) && authenticate(fd, connection, &session)) {
+    if ((!pin || ep_tls_start(fd, host, pin, connection)) &&
+        check_bootstrap(fd, connection) && authenticate(fd, connection, &session)) {
         state(5);
         while (exchange(fd, connection, &session)) {}
     }

@@ -1,0 +1,18 @@
+services:
+  epaper-manager:
+    image: ${EPAPER_IMAGE:-ghcr.io/revotale/esp32-e-paper-manager:v0.4.0}
+    restart: unless-stopped
+    command: [serve, -admin-listen, "0.0.0.0:8080"]
+    environment:
+      EPAPER_ADMIN_PASSWORD: ${EPAPER_ADMIN_PASSWORD:-}
+      EPAPER_PUBLIC_ENDPOINT: ${EPAPER_PUBLIC_ENDPOINT:-}
+    ports:
+      - "${EPAPER_ADMIN_BIND:-127.0.0.1}:8080:8080"
+      - "${EPAPER_DEVICE_PORT:-9757}:9757"
+    volumes:
+      - epaper-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  epaper-data:

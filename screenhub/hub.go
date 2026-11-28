@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/RevoTale/esp32-e-paper-manager/display"
@@ -40,14 +41,15 @@ type peer struct {
 }
 
 type Hub struct {
-	config  Config
-	mu      sync.Mutex
-	sockets map[screenpeer.Socket]struct{}
-	closed  bool
-	done    chan struct{}
-	slots   chan struct{}
-	changed chan struct{}
-	queued  *peer
+	connected atomic.Bool
+	config    Config
+	mu        sync.Mutex
+	sockets   map[screenpeer.Socket]struct{}
+	closed    bool
+	done      chan struct{}
+	slots     chan struct{}
+	changed   chan struct{}
+	queued    *peer
 	// Fields below belong exclusively to the caller of WaitReady/Send/ResetSession.
 	current *peer
 	client  *screenclient.Client
@@ -76,6 +78,10 @@ func newClient() *screenclient.Client {
 	return client
 }
 
+// Connected reports the last observed authenticated capability exchange.
+// An idle network failure becomes observable on the next I/O.
+func (h *Hub) Connected() bool { return h.connected.Load() }
+
 func (h *Hub) Changed() <-chan struct{} { return h.changed }
 
 func (h *Hub) Close() error {
@@ -85,6 +91,7 @@ func (h *Hub) Close() error {
 		return nil
 	}
 	h.closed = true
+	h.connected.Store(false)
 	close(h.done)
 	// An idle pump listens to Changed even when no author scene exists yet.
 	select {

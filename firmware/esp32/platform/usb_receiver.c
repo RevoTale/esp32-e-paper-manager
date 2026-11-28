@@ -1,5 +1,6 @@
 #include "usb_receiver.h"
 #include "uart.h"
+#include "wifi_usb.h"
 #include "provision.h"
 #include "esp_timer.h"
 #include "esp_system.h"
@@ -10,6 +11,10 @@
 static bool read_record(ep_message *m) {
     int64_t deadline = esp_timer_get_time() + 5000000;
     if (!ep_uart_read(m->bytes + 1, 3, deadline)) return false;
+    if (!memcmp(m->bytes, "EPW1", 4)) {
+        m->size = EP_WIFI_REQUEST;
+        return ep_uart_read(m->bytes+4,EP_WIFI_REQUEST-4,deadline) && ep_wifi_usb_valid(m->bytes);
+    }
     if (!memcmp(m->bytes, "EPCQ", 4)) m->size = 512;
     else if (!memcmp(m->bytes, "EPS2", 4)) {
         if (!ep_uart_read(m->bytes + 4, EP_HEADER - 4, deadline)) return false;
@@ -44,6 +49,8 @@ static void receive(void *context) {
         if (valid && request.size == 512 && !memcmp(request.bytes, "EPCQ", 4))
             restart = reply.size == 512 && reply.bytes[12] == 0 &&
                 ep_provision_may_change(request.bytes, reply.bytes);
+        if (valid && request.size == EP_WIFI_REQUEST && !memcmp(request.bytes,"EPW1",4))
+            restart = reply.size == EP_WIFI_REPLY && reply.bytes[20] == 0;
         mbedtls_platform_zeroize(request.bytes, sizeof request.bytes);
         mbedtls_platform_zeroize(reply.bytes, sizeof reply.bytes);
         last = esp_timer_get_time();

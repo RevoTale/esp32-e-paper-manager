@@ -13,13 +13,19 @@ mkdir -p "$output_dir"
 stage=$(mktemp -d)
 trap 'rm -r -- "$stage"' EXIT
 cp "$source_dir/epaper_receiver.bin" "$stage/firmware.bin"
+install -m 0644 "$source_dir/bootloader/bootloader.bin" "$stage/bootloader.bin"
+install -m 0644 "$source_dir/partition_table/partition-table.bin" "$stage/partition-table.bin"
+test -s "$stage/bootloader.bin"
+test "$(stat -c %s "$stage/bootloader.bin")" -le 28672
+test -s "$stage/partition-table.bin"
+test "$(stat -c %s "$stage/partition-table.bin")" -le 4096
 cp docs/firmware-release.md "$stage/README.md"
 cp LICENSE "$stage/LICENSE"
 printf '%s\n' "$RELEASE_COMMIT" > "$stage/COMMIT"
-# Application-only bundle: never package credential sectors, ELF, sdkconfig,
+# Public build inputs only: never package credential sectors, ELF, sdkconfig,
 # a padded flash image, enrollment files, or a private build directory.
-(cd "$stage" && sha256sum firmware.bin README.md LICENSE COMMIT > SHA256SUMS)
+(cd "$stage" && sha256sum bootloader.bin partition-table.bin firmware.bin README.md LICENSE COMMIT > SHA256SUMS)
 tar -C "$stage" -czf "$output_dir/epaper-esp32-7in5-v2.tar.gz" \
-  firmware.bin README.md LICENSE COMMIT SHA256SUMS
+  bootloader.bin partition-table.bin firmware.bin README.md LICENSE COMMIT SHA256SUMS
 cp "$stage/COMMIT" "$output_dir/COMMIT"
 (cd "$output_dir" && sha256sum epaper-esp32-7in5-v2.tar.gz COMMIT > SHA256SUMS)

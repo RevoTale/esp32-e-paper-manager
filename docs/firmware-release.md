@@ -5,10 +5,10 @@ container with the same version tag. The internal `build-partial` name is a
 development detail, not a second firmware product. This targets the verified
 ESP32 e-Paper Driver Board Rev3 and monochrome 800x480 panel only.
 
-This archive is an **application update**, not first-install media. Existing
-bootloader and partition layout must match `firmware/esp32/partitions.csv` in
-the release source. A new/unprovisioned board needs the installation procedure
-in `firmware/esp32/README.md`; do not use these instructions for another layout.
+For first installation, obtain the personalized ZIP from your manager and use
+the matching epaperctl. The public release archive contains the common
+application, bootloader and partition table. It carries no device identity.
+The steps below update only the application on an already compatible layout.
 
 1. Verify the downloaded archive against the release `SHA256SUMS`.
 2. Extract it; verify its internal `SHA256SUMS` before flashing.

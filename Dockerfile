@@ -17,6 +17,8 @@ LABEL org.opencontainers.image.source="https://github.com/RevoTale/esp32-e-paper
     org.opencontainers.image.licenses="MIT" \
     org.opencontainers.image.revision="${VCS_REF}"
 COPY --from=build /tmp/epaper-manager /usr/local/bin/epaper-manager
+COPY build/runtime-firmware/ /usr/share/epaper/firmware/
+RUN install -d -m 0700 -o 65532 -g 65532 /data
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/epaper-manager"]
 CMD ["-help"]

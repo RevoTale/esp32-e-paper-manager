@@ -41,6 +41,12 @@ func main() {
 }
 
 func run(arguments []string) error {
+	if len(arguments) > 0 && arguments[0] == "migrate-v03" {
+		return migrateV03(arguments[1:])
+	}
+	if len(arguments) > 0 && arguments[0] == "serve" {
+		return runPortable(arguments[1:])
+	}
 	if len(arguments) > 0 && arguments[0] == "setup" {
 		return runSetup(arguments[1:])
 	}

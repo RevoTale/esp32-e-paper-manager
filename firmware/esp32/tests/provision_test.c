@@ -1,4 +1,5 @@
 #include "provision.h"
+#include "wifi_usb.h"
 #include <assert.h>
 #include <string.h>
 
@@ -13,6 +14,29 @@ static int erase_data(void *ctx, size_t offset, size_t n) {
     (void)ctx; assert(offset + n <= 8192); memset(flash + offset, 255, n); return 0;
 }
 static void checksum(uint8_t *p) { ep_put_be32(p + 508, ep_crc32(p, 508)); }
+static void usb_wifi(const ep_flash *io, const uint8_t seed[512]) {
+    uint8_t q[EP_WIFI_REQUEST] = {'E','P','W','1',9}, ack[EP_WIFI_REPLY], cfg[512];
+    uint64_t gen;
+    q[20] = 4; q[21] = 8;
+    memcpy(q+22,"home",4); memcpy(q+54,"testpass",8);
+    ep_put_be32(q+124,ep_crc32(q,124));
+    assert(!ep_wifi_usb_apply(io,NULL,q,ack) && ack[20] == 1);
+    assert(ep_wifi_usb_apply(io,seed,q,ack));
+    assert(!memcmp(ack,"EPWA",4) && !memcmp(ack+4,q+4,16));
+    assert(ep_filled(ack+20,4,0) && ep_crc32(ack,24) == ep_be32(ack+24));
+    assert(ep_config_load(io,cfg,&gen) == 1 && gen == 1);
+    memcpy(q+22,"away",4); ep_put_be32(q+124,ep_crc32(q,124));
+    assert(ep_wifi_usb_apply(io,NULL,q,ack));
+    assert(ep_config_load(io,cfg,&gen) == 1 && gen == 2);
+    assert(!memcmp(cfg+327,"away",4) && !memcmp(cfg+24,seed+24,303));
+    assert(ep_wifi_usb_apply(io,NULL,q,ack));
+    assert(ep_config_load(io,cfg,&gen) == 1 && gen == 2);
+    q[55] ^= 1;
+    assert(!ep_wifi_usb_apply(io,NULL,q,ack) && ack[20] == 1);
+    q[20]=200; ep_put_be32(q+124,ep_crc32(q,124));
+    assert(!ep_wifi_usb_valid(q));
+}
+
 int main(void) {
     ep_flash io = {NULL, read_data, write_data, erase_data};
     uint8_t request[512] = {0}, reply[512], config[512]; uint64_t generation;
@@ -43,8 +67,10 @@ int main(void) {
     assert(ep_provision(&io, request, reply) != 0);
     request[16] = 2; request[500] = 1; checksum(request);
     assert(ep_provision(&io, request, reply) != 0);
+    uint8_t seed[512]; memcpy(seed,config,sizeof seed);
     memset(request + 6, 0, 502); request[5] = 4; checksum(request);
     assert(ep_provision(&io, request, reply) == 0 && reply[6] == 0);
     assert(ep_config_load(&io, config, &generation) == 0);
+    usb_wifi(&io,seed);
     for (size_t i = 8192; i < sizeof flash; i++) assert(flash[i] == 255);
 }

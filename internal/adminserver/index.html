@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>E-paper manager</title>
+<main><h1>E-paper manager</h1><form id="endpoint"><label>Server address for displays
+<input id="address" required placeholder="paper.example.net:9757"></label><button>Save</button></form>
+<form id="display"><label>Display name <input name="name" required maxlength="80"></label><button>Add display</button></form>
+<label>Displays <select id="devices"><option value="">Select a display</option></select></label>
+<section id="result" hidden><p>Save the package and private Wi-Fi setup card before enrollment.</p>
+<a id="download">Download flash package</a> · <a id="card" target="_blank" rel="noopener">Open printable setup card</a>
+<button id="check">Check display status</button><output id="state"></output></section>
+<p id="status" role="status"></p></main><script>
+const input=document.querySelector('#address'), statusText=document.querySelector('#status');
+async function endpoint(options){
+ const response=await fetch('/admin/endpoint',options);
+ if(!response.ok)throw Error(await response.text());
+ input.value=(await response.json()).address;
+}
+endpoint().catch(e=>statusText.textContent=e.message);
+document.querySelector('#endpoint').onsubmit=async e=>{
+ e.preventDefault();
+ try{await endpoint({method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:input.value})});
+ statusText.textContent='Saved';}catch(e){statusText.textContent=e.message}
+};
+const form=document.querySelector("#display"), result=document.querySelector("#result");
+let devicePath="";
+const selector=document.querySelector("#devices");
+async function selectDisplay(id){
+ devicePath=id?"/admin/devices/"+encodeURIComponent(id):"";
+ result.hidden=!id;
+ if(!id)return;
+ document.querySelector("#download").href=devicePath+"/package";
+ document.querySelector("#card").href=devicePath+"/card.png";
+ await checkDisplay();
+}
+async function checkDisplay(){
+ const path=devicePath;
+ const response=await fetch(path);
+ if(!response.ok)throw Error(await response.text());
+ const device=await response.json();
+ if(path!==devicePath)return;
+ document.querySelector("#download").hidden=device.enrolled;
+ document.querySelector("#card").hidden=device.enrolled;
+ const frame=device.screen.confirmed;
+ document.querySelector("#state").textContent=device.enrolled?
+  ["Enrolled",device.connected?"Connected":"No active connection",frame?"Confirmed frame "+frame:"Waiting for first frame confirmation"].join(" · "):
+  "Awaiting enrollment";
+}
+async function listDisplays(id){
+ const response=await fetch("/admin/devices");
+ if(!response.ok)throw Error(await response.text());
+ const displays=await response.json();
+ selector.replaceChildren(new Option("Select a display",""));
+ for(const device of displays)selector.add(new Option(device.name,device.id));
+ selector.value=id||(displays.length===1?displays[0].id:"");
+ await selectDisplay(selector.value);
+}
+selector.onchange=()=>selectDisplay(selector.value).catch(e=>statusText.textContent=e.message);
+listDisplays("").catch(e=>statusText.textContent=e.message);
+
+form.onsubmit=async e=>{
+ e.preventDefault();
+ try{
+  const res=await fetch("/admin/devices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.elements.name.value})});
+  if(!res.ok)throw Error(await res.text());
+  const device=await res.json(); await listDisplays(device.id);statusText.textContent="";
+ }catch(e){statusText.textContent=e.message}
+};
+document.querySelector("#check").onclick=()=>checkDisplay().catch(e=>statusText.textContent=e.message);
+</script></html>
