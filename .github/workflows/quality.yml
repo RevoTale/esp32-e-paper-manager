@@ -27,7 +27,7 @@ jobs:
           if ! git cat-file -e "${QUALITY_BASE_REF}^{commit}" 2>/dev/null; then
             QUALITY_BASE_REF=$(git rev-list --max-parents=0 HEAD)
           fi
-          docker run --rm -e QUALITY_BASE_REF -e IDF_CCACHE_ENABLE=1 \
+          docker run --rm -e QUALITY_BASE_REF \
             -v quality-go-build:/root/.cache/go-build -v quality-go-mod:/root/go/pkg/mod \
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory \
             -e GIT_CONFIG_VALUE_0=/workspaces/project \
