@@ -99,3 +99,15 @@ the access point starts advertising. A fresh display can start this path
 without station credentials. On the manager, the USB transport flags are now
 rejected by the portable serve command. Tests exercise rollback from a missing
 v0.3.0 source key, missing destination record or a changed destination endpoint.
+
+### Packaged Compose smoke test
+
+The local linux/arm64 image built from da7c8fc started as one service with an
+empty endpoint and a fresh named volume. Using the admin HTTP API, the test set
+the address, created a synthetic display, and downloaded a ZIP (all four segment
+CRCs passed) and a 384×384 PNG setup card. Restarting the same Compose service
+preserved both the endpoint and the display. The test used isolated, ephemeral
+loopback ports and Docker's existing bridge. No traffic went to a physical
+display. Both the release archive and its internal firmware checksums passed.
+The Go quality checks recorded 94.6% aggregate coverage on each of three runs
+and 90.4% changed-line coverage against the v0.3.0 base.

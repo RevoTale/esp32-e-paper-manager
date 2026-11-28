@@ -97,3 +97,24 @@ func TestPersonalPackageAndCard(t *testing.T) {
 		t.Fatal("invalid archive", err)
 	}
 }
+
+func TestEnrolledPackageCannotBeDownloadedAgain(t *testing.T) {
+	f := adminTest(t, "local")
+	d, b, err := f.reg.Issue("completed", "tls://paper.example:9757#"+strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.reg.Redeem(b.ID, b.Code, [32]byte{1}); err != nil {
+		t.Fatal(err)
+	}
+	for _, suffix := range []string{"/package", "/card.png"} {
+		f.request(t, "GET", "/admin/devices/"+d.ID+suffix, "", "", "local", 404)
+	}
+	if err = os.WriteFile(filepath.Join(f.dir, "devices", "invalid.json"), []byte("synthetic-private-value"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out := f.request(t, "GET", "/admin/devices", "", "", "local", 500)
+	if strings.Contains(out.Body.String(), "synthetic-private-value") {
+		t.Fatal("leaked invalid record")
+	}
+}

@@ -41,3 +41,22 @@ func TestPortableListenerFailureStopsOtherEndpoints(t *testing.T) {
 		t.Fatal("lost device listener failure", err)
 	}
 }
+
+func TestPortableStartupRefusesDamagedVolume(t *testing.T) {
+	for _, occupied := range []string{"devices", "credentials"} {
+		t.Run(occupied, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "portable")
+			mustSucceed(t, os.Mkdir(dir, 0700))
+			path := filepath.Join(dir, occupied)
+			mustSucceed(t, os.WriteFile(path, []byte("untouched"), 0600))
+			if servePortable(t.Context(), []string{"-data", root}) == nil {
+				t.Fatal("served a damaged volume")
+			}
+			data, err := os.ReadFile(path)
+			if err != nil || string(data) != "untouched" {
+				t.Fatal("overwrote volume data", err)
+			}
+		})
+	}
+}

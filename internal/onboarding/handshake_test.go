@@ -78,3 +78,43 @@ func writeHandshake(t *testing.T, w io.Writer, p []byte) {
 	_, err := w.Write(p)
 	mustSucceed(t, err)
 }
+
+func TestBootstrapCannotSwitchDisplayAfterRedemption(t *testing.T) {
+	r, err := OpenRegistry(t.TempDir())
+	mustSucceed(t, err)
+	b := pendingTestDisplay(t, r)
+	server, client := net.Pipe()
+	defer func() { _ = client.Close() }()
+	done := make(chan error, 1)
+	go func() {
+		defer func() { _ = server.Close() }()
+		done <- r.route(t.Context(), server, nil)
+	}()
+	writeHandshake(t, client, append([]byte("EPQ1"), b.ID[:]...))
+	readCode(t, client, 1)
+	key := [32]byte{4}
+	writeHandshake(t, client, append(b.Code[:], key[:]...))
+	readCode(t, client, 2)
+	wrong := b.ID
+	wrong[3] ^= 1
+	writeHandshake(t, client, append([]byte("EPN2"), wrong[:]...))
+	if <-done == nil {
+		t.Fatal("admitted different display after redemption")
+	}
+}
+func TestDeviceHandshakeRejectsPlaintextAndClosedConnection(t *testing.T) {
+	reg, err := OpenRegistry(t.TempDir())
+	mustSucceed(t, err)
+	for _, closed := range []bool{true, false} {
+		left, right := net.Pipe()
+		if closed {
+			mustSucceed(t, left.Close())
+		}
+		go func() { defer func() { _ = right.Close() }(); _, _ = right.Write([]byte("not TLS")) }()
+		err = reg.AcceptDevice(t.Context(), tls.Server(left, &tls.Config{MinVersion: tls.VersionTLS13}), nil)
+		_ = left.Close()
+		if err == nil {
+			t.Fatal("accepted unauthenticated socket")
+		}
+	}
+}
