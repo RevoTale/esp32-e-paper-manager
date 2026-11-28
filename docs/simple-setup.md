@@ -1,6 +1,6 @@
-# Simple Docker setup
+# Docker setup for v0.3.0
 
-For the planned single-service GUI and CLI workflow, see [ADR-015](../decisions/015-portable-display-onboarding.md). The instructions below apply to v0.3.0.
+For a new installation with GUI and CLI, follow the [portable setup guide](portable-setup.md). To keep an existing v0.3.0 display identity and producer credentials, use the [upgrade procedure](#upgrade-a-v030-mobile-installation). The installation steps below document v0.3.0.
 
 Prepare manager credentials once, then start the manager normally. No manual
 certificate generation, token generation, UID changes or chmod on generated

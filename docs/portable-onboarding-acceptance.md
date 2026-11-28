@@ -118,3 +118,10 @@ depends only on the provisioning format. All five operator binaries cross-built
 and passed the release manifest checksum check. Execution on Windows remains
 unverified. The packaged Compose file selects the image tagged with the same
 source commit as the firmware.
+
+In a browser, adding a second synthetic display selected it and showed its
+package, setup card and pending enrollment status. Recreating the Compose
+container with the same named volume preserved both pending registrations.
+The device TLS listener presented the same SHA-256 certificate fingerprint
+before and after replacement. Neither registration had claimed a physical
+display in this test.

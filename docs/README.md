@@ -6,7 +6,8 @@ current independent build/test commands. Link/path normalization is ongoing.
 
 ## Practical guides
 
-- [Simple Docker setup](simple-setup.md)
+- [Portable display setup](portable-setup.md)
+- [Upgrade an existing v0.3.0 installation](simple-setup.md#upgrade-a-v030-mobile-installation)
 - [Container deployment](container-deployment.md)
 - [ESP32 receiver and provisioning](../firmware/esp32/README.md)
 - [Current screen API](screen-api.md)

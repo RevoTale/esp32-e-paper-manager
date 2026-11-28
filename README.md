@@ -32,9 +32,7 @@ See [automatic releases](docs/releasing.md) and
    To move a configured ESP32 to a different server, use the
    [USB `set-manager` command](firmware/esp32/README.md#move-an-enrolled-receiver-to-another-manager)
    with compatible firmware. The same enrollment file works on the new server.
-4. Follow [simple Docker setup](docs/simple-setup.md) (or the existing
-   [bind-mount deployment](docs/container-deployment.md)) and the
-   [screen API guide](docs/screen-api.md) to submit a dashboard.
+4. Use the [portable Compose setup](docs/portable-setup.md) and [screen API guide](docs/screen-api.md) to submit a dashboard. For an existing v0.3.0 installation, see the [upgrade procedure](docs/simple-setup.md#upgrade-a-v030-mobile-installation).
 
 The current HTML API is for trusted producers and is loopback-only. E-paper
 refresh completion in logs is not a substitute for visually checking a frame.
