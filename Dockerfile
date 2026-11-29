@@ -1,11 +1,15 @@
+FROM --platform=$BUILDPLATFORM ghcr.io/tinygo-org/tinygo:0.42.0 AS adminpage
+ARG RELEASE_TAG
+COPY internal/adminserver/index.html /tmp/admin-source.html
+RUN sed "s/EPAPER_RELEASE_TAG/${RELEASE_TAG:-EPAPER_RELEASE_TAG}/" /tmp/admin-source.html > /tmp/admin-release.html
+
 FROM --platform=$BUILDPLATFORM ghcr.io/tinygo-org/tinygo:0.42.0 AS build
 ENV GOTOOLCHAIN=go1.26.11
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-ARG RELEASE_TAG
-RUN if [ -n "$RELEASE_TAG" ]; then sed -i "s/EPAPER_RELEASE_TAG/$RELEASE_TAG/" internal/adminserver/index.html; fi
+COPY --from=adminpage /tmp/admin-release.html ./internal/adminserver/index.html
 ARG TARGETOS=linux
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
