@@ -43,25 +43,15 @@ details {margin-top:1rem} summary {font-weight:650;cursor:pointer} [hidden] {dis
 <div id="result" hidden>
 <div class="actions"><output id="state" aria-live="polite"></output><button id="check" type="button">Check status</button></div>
 <div id="install" hidden><h3>Install this display</h3>
-<ol><li><strong>Save your private setup files.</strong> The package is for this display. Enroll within 24 hours of adding it. Keep the Wi-Fi setup card for future moves.
-<div class="actions"><a class="action" id="download">Download flash package</a><a id="card" target="_blank" rel="noopener">Open printable setup card</a></div></li>
-<li><strong>Flash over USB.</strong> Connect the ESP32 to the computer. Open the <a href="https://github.com/RevoTale/esp32-e-paper-manager/releases" target="_blank" rel="noopener">release matching your manager</a> and choose your USB tools.
-<details open><summary>Mac</summary><p>Download the Mac kit for <a href="https://github.com/RevoTale/esp32-e-paper-manager/releases" data-kit="arm64">Apple silicon</a> or <a href="https://github.com/RevoTale/esp32-e-paper-manager/releases" data-kit="amd64">Intel</a>. You can check under Apple menu → About This Mac. Extract the kit and open Terminal in its folder. The flasher is included.</p>
-<p>Run the command below and choose the port belonging to your ESP32. If Finder extracted the ZIP, use the folder path instead. You can drag it into Terminal to paste its path.</p>
-<pre><code>./epaperctl flash ~/Downloads/epaper-display.zip</code></pre></details>
-<details><summary>Linux or Windows</summary><p>Download the matching epaperctl binary and install Espressif esptool on PATH. Run epaperctl with the serial port and the path to your ZIP or extracted folder.</p>
-<pre><code>epaperctl flash -port COM3 epaper-display.zip</code></pre><p>On Linux use the device path, for example <code>/dev/ttyUSB0</code>.</p></details></li>
-<li><strong>Join Wi-Fi locally.</strong> After normal boot begins, hold S1/BOOT briefly within the first three seconds. Scan the private card with your phone, open <code>http://192.168.4.1/</code> and enter the destination Wi-Fi on the display’s setup page.</li>
-</ol></div>
+<ol><li><strong>Download one private ZIP.</strong> Choose the computer you will plug the display into. Enroll within 24 hours.
+<label for="platform">Computer</label><select id="platform"><option value="macos-arm64">Mac · Apple silicon</option><option value="macos-amd64">Mac · Intel</option><option value="windows-amd64">Windows · x64</option><option value="linux-amd64">Linux · x64</option><option value="linux-arm64">Linux · ARM64</option></select>
+<div class="actions"><a class="action" id="download">Download setup ZIP</a><a id="card" target="_blank" rel="noopener">Save optional Wi-Fi setup card</a></div></li>
+<li><strong>Extract the ZIP and connect the ESP32 over USB.</strong> Open a terminal in the extracted folder and run <code id="command">./epaperctl setup</code>. The ZIP includes the flasher.</li>
+<li><strong>Choose 1.</strong> Select the port and confirm before flashing. Enter the Wi-Fi name and password in the terminal. Wait for the authenticated manager connection. To change networks later, choose 2.</li></ol>
+</div>
 <p class="hint" id="delivery" hidden>Send HTML through your producer, then check status. A confirmed frame number means the receiver acknowledged that revision.</p></div>
 </section></main>
 <script>
-const release = "EPAPER_RELEASE_TAG";
-if (/^v\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(release)) {
-  for (const link of document.querySelectorAll("[data-kit]")) {
-    link.href += "/download/" + release + "/epaperctl-macos-" + link.dataset.kit + ".tar.gz";
-  }
-}
 const byId = id => document.getElementById(id);
 const status = byId("status"), select = byId("devices"), address = byId("address");
 let selection = 0;
@@ -87,7 +77,7 @@ async function showDisplay() {
   try {
     const device = await request(path);
     if (ticket !== selection) return;
-    byId("download").href = path + "/package";
+    setKit(path);
     byId("card").href = path + "/card.png";
     byId("install").hidden = device.enrolled;
     byId("delivery").hidden = !device.enrolled;
@@ -97,6 +87,12 @@ async function showDisplay() {
       : "Awaiting enrollment";
   } catch (error) { if (ticket === selection) byId("state").textContent = error.message; }
 }
+function setKit(path) {
+  const platform = byId("platform").value;
+  byId("download").href = path + "/kit/" + platform;
+  byId("command").textContent = platform.startsWith("windows") ? String.raw`.\epaperctl.exe setup` : "./epaperctl setup";
+}
+byId("platform").onchange = () => setKit("/admin/devices/" + encodeURIComponent(select.value));
 async function listDisplays(preferred) {
   const displays = (await request("/admin/devices")) || [];
   select.replaceChildren(new Option(displays.length ? "Select a display" : "No displays yet", ""));

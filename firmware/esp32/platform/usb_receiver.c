@@ -1,5 +1,7 @@
 #include "usb_receiver.h"
 #include "uart.h"
+#include "radio.h"
+#include "network_state.h"
 #include "wifi_usb.h"
 #include "provision.h"
 #include "esp_timer.h"
@@ -11,6 +13,7 @@
 static bool read_record(ep_message *m) {
     int64_t deadline = esp_timer_get_time() + 5000000;
     if (!ep_uart_read(m->bytes + 1, 3, deadline)) return false;
+    if (!memcmp(m->bytes, "EPST", 4)) { m->size = 4; return true; }
     if (!memcmp(m->bytes, "EPW1", 4)) {
         m->size = EP_WIFI_REQUEST;
         return ep_uart_read(m->bytes+4,EP_WIFI_REQUEST-4,deadline) && ep_wifi_usb_valid(m->bytes);
@@ -41,8 +44,16 @@ static void receive(void *context) {
             }
             continue;
         }
-        used = true;
         bool valid = read_record(&request);
+        if (valid && request.size == 4) {
+            // Read-only setup probes do not take ownership or interrupt network delivery.
+            uint8_t health[8], status[5] = {'E','P','S','A',0};
+            ep_network_health(health);
+            if (ep_radio_online()) status[4] = health[1] == 5 ? 2 : 1;
+            (void)ep_uart_write(status, sizeof status);
+            continue;
+        }
+        used = true;
         bool restart = false;
         if (valid) valid = ep_channel_exchange(channel, &request, &reply) &&
             ep_uart_write(reply.bytes, reply.size);

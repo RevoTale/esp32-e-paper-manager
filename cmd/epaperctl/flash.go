@@ -79,7 +79,10 @@ func localPort(port string) bool {
 }
 
 func esptool(args []string, out io.Writer) error {
-	cmd := exec.Command("esptool", args...)
+	return runTool("esptool", args, out)
+}
+func runTool(tool string, args []string, out io.Writer) error {
+	cmd := exec.Command(tool, args...)
 	cmd.Stdout, cmd.Stderr = out, out
 	return cmd.Run()
 }

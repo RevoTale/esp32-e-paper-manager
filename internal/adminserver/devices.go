@@ -26,6 +26,7 @@ func (d devices) routes(m *http.ServeMux) {
 	m.HandleFunc("POST /admin/devices", d.issue)
 	m.HandleFunc("GET /admin/devices/{id}", d.status)
 	m.HandleFunc("GET /admin/devices/{id}/package", d.download)
+	m.HandleFunc("GET /admin/devices/{id}/kit/{platform}", d.kit)
 	m.HandleFunc("GET /admin/devices/{id}/card.png", d.card)
 }
 

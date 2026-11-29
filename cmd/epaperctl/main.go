@@ -92,6 +92,9 @@ func deviceOperation(words []string) (operation, error) {
 }
 
 func run(args []string, getenv func(string) string, out io.Writer) error {
+	if len(args) == 1 && args[0] == "setup" {
+		return terminalSetup(out)
+	}
 	if len(args) > 0 && args[0] == "wifi" {
 		return wifi(args[1:], os.Stdin, out, serial.Open)
 	}

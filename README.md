@@ -1,19 +1,16 @@
 # ESP32 e-paper manager
 
-Render a bounded HTML/inline-CSS dashboard in Go and deliver it to an ESP32
-Waveshare e-paper board over an authenticated, encrypted Wi-Fi link or USB.
+Show a task list or HTML dashboard on a Waveshare ESP32 Rev3 with the black-and-white 7.5-inch V2 display. Your manager runs in Docker. The screen connects to it over Wi-Fi.
 
-- Go rendering and management; C/ESP-IDF firmware for the ESP32 receiver.
-- Images, text and layout resolved on the server; bounded device-side transfers.
-- Recovery-aware delivery and configurable normal/urgent full-refresh policy.
-- USB provisioning keeps device credentials out of dashboard requests.
+## Set up your screen
 
-## Connect a portable display
+1. Start the [Compose service](compose.yaml) with a private `EPAPER_ADMIN_PASSWORD`. Open the admin page, sign in as `admin`, and enter the address the screen can reach.
+2. Add your display. Choose your computer's platform and download **one private setup ZIP**. Extract it and connect the ESP32 with a USB data cable.
+3. Open a terminal in the extracted folder. Run **`./epaperctl setup`** on macOS or Linux, or **`.\epaperctl.exe setup`** in Windows PowerShell. The official Espressif flasher is included.
+4. Choose **1**, pick the port for your ESP32 and confirm. When the firmware is written, enter the Wi-Fi name and password. The password stays local and is sent to the board over USB.
+5. Wait for **Authenticated manager connection confirmed**. The web admin shows the confirmed frame number once your first dashboard arrives.
 
-1. Start the [single-service Compose file](compose.yaml) with `EPAPER_ADMIN_PASSWORD`. Open the private GUI on port 8080. Enter the host and TCP port the display will reach.
-2. Add the display. Save its flash package and private QR card. On the USB host, flash with the release's `epaperctl`.
-3. Enter destination Wi-Fi locally on the ESP32 from a phone or USB. The manager can be on another network. Moving the display requires only new Wi-Fi details.
-4. Submit HTML through the producer API. In the GUI or CLI, check both the connection and the confirmed frame revision.
+**Moving the screen?** Connect USB, run the same command and choose **2**. This changes only Wi-Fi. Keep the ZIP private and enroll within 24 hours. For phone setup, save the optional setup card in the admin page.
 
 See [portable setup](docs/portable-setup.md) and the [upgrade from v0.3.0](docs/simple-setup.md#upgrade-a-v030-mobile-installation).
 

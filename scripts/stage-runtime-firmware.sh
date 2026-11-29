@@ -12,3 +12,6 @@ tar -xzf "$release_dir/epaper-esp32-7in5-v2.tar.gz" -C "$stage" -- bootloader.bi
 cmp "$release_dir/COMMIT" "$stage/COMMIT"
 mkdir -p "$dest"
 install -m 0644 "$stage/bootloader.bin" "$stage/partition-table.bin" "$stage/firmware.bin" "$dest/"
+for platform in macos-arm64 macos-amd64 linux-amd64 linux-arm64 windows-amd64; do
+  install -m 0644 "$release_dir/epaperctl-$platform.zip" "$dest/"
+done
