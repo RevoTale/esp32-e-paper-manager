@@ -1,68 +1,127 @@
-<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>E-paper manager</title>
-<main><h1>E-paper manager</h1><form id="endpoint"><label>Server address for displays
-<input id="address" required placeholder="paper.example.net:9757"></label><button>Save</button></form>
-<form id="display"><label>Display name <input name="name" required maxlength="80"></label><button>Add display</button></form>
-<label>Displays <select id="devices"><option value="">Select a display</option></select></label>
-<section id="result" hidden><p>Save the package and private Wi-Fi setup card before enrollment.</p>
-<a id="download">Download flash package</a> · <a id="card" target="_blank" rel="noopener">Open printable setup card</a>
-<button id="check">Check display status</button><output id="state"></output></section>
-<p id="status" role="status"></p></main><script>
-const input=document.querySelector('#address'), statusText=document.querySelector('#status');
-async function endpoint(options){
- const response=await fetch('/admin/endpoint',options);
- if(!response.ok)throw Error(await response.text());
- input.value=(await response.json()).address;
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Display setup · E-paper manager</title>
+<style>
+:root {color-scheme:light;--ink:#1d302c;--muted:#4e635c;--accent:#12644f;--line:#c4d1ca;--paper:#fffefa}
+* {box-sizing:border-box}
+body {margin:0;background:#f3f5ef;color:var(--ink);font:1rem/1.55 "Inter",system-ui,sans-serif}
+header {background:var(--ink);color:white;padding:1rem max(1rem,calc((100vw - 62rem)/2));font-weight:650}
+main {max-width:64rem;margin:auto;padding:clamp(1rem,4vw,2.5rem) 1rem 4rem}
+h1,h2,h3,p {margin:0 0 .55rem} h1 {font-size:clamp(2rem,5vw,3.3rem);line-height:1.1;letter-spacing:-.045em}
+h2 {font-size:1.25rem} h3 {font-size:1rem}
+.grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem;margin:1.6rem 0 1rem}
+section {padding:clamp(1rem,3vw,1.6rem);background:var(--paper);border:1px solid var(--line);border-radius:.75rem}
+label {font-weight:650;display:block;margin:.75rem 0 .3rem}
+input,select,button,.action {font:inherit;border-radius:.35rem;min-height:2.75rem}
+input,select {width:100%;min-width:0;border:1px solid #788f83;padding:.48rem .65rem;background:white;color:var(--ink)}
+button,.action {display:inline-flex;align-items:center;padding:.48rem .9rem;border:1px solid var(--accent);background:var(--accent);color:white;cursor:pointer;font-weight:600;text-decoration:none}
+button:disabled {opacity:.55;cursor:default} form button {margin-top:.75rem}
+a {color:var(--accent);text-underline-offset:.16em}
+:focus-visible {outline:3px solid #a95112;outline-offset:3px}
+.hint,small {color:var(--muted)} .actions {display:flex;flex-wrap:wrap;gap:1rem;align-items:center}
+#result {margin-top:1rem;border-top:1px solid var(--line);padding-top:1rem}
+output {display:block;font-weight:600} #status:not(:empty) {padding:.7rem 1rem;border-left:3px solid var(--accent);background:white}
+ol {padding-left:1.4rem} li {margin:.7rem 0} code {overflow-wrap:anywhere}
+pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#ecf1eb;padding:.8rem;border-radius:.35rem}
+details {margin-top:1rem} summary {font-weight:650;cursor:pointer} [hidden] {display:none!important}
+</style></head>
+<body><header>E-paper manager</header><main>
+<h1>Display setup</h1>
+<div class="grid"><section>
+<h2>Manager address</h2><p class="hint" id="address-help">Set this once. Use the DNS name or IPv4 address and TCP port your displays can reach.</p>
+<form id="endpoint"><label for="address">Server address for displays</label><input id="address" aria-describedby="address-help" required placeholder="paper.example.net:9757" spellcheck="false" autocapitalize="none"><button>Save address</button></form>
+</section><section><h2>Add a display</h2><p class="hint" id="name-help">Choose a name you’ll recognize when sending a dashboard.</p>
+<form id="display"><label for="name">Display name</label><input id="name" name="name" aria-describedby="name-help" required maxlength="80" placeholder="Kitchen"><button id="add" disabled>Add display</button></form>
+<small id="requires">Save the manager address first.</small></section></div>
+<p id="status" role="status"></p>
+<section><h2>Your displays</h2>
+<label for="devices">Display</label><select id="devices" disabled><option value="">Loading displays…</option></select>
+<div id="result" hidden>
+<div class="actions"><output id="state" aria-live="polite"></output><button id="check" type="button">Check status</button></div>
+<div id="install" hidden><h3>Install this display</h3>
+<ol><li><strong>Save your private setup files.</strong> The package is for this display. Enroll within 24 hours of adding it. Keep the Wi-Fi setup card for future moves.
+<div class="actions"><a class="action" id="download">Download flash package</a><a id="card" target="_blank" rel="noopener">Open printable setup card</a></div></li>
+<li><strong>Flash over USB.</strong> Connect the ESP32 to the computer. Open the <a href="https://github.com/RevoTale/esp32-e-paper-manager/releases" target="_blank" rel="noopener">release matching your manager</a> and choose your USB tools.
+<details open><summary>Mac</summary><p>Download the Mac kit for <a href="https://github.com/RevoTale/esp32-e-paper-manager/releases" data-kit="arm64">Apple silicon</a> or <a href="https://github.com/RevoTale/esp32-e-paper-manager/releases" data-kit="amd64">Intel</a>. You can check under Apple menu → About This Mac. Extract the kit and open Terminal in its folder. The flasher is included.</p>
+<p>Run the command below and choose the port belonging to your ESP32. If Finder extracted the ZIP, use the folder path instead. You can drag it into Terminal to paste its path.</p>
+<pre><code>./epaperctl flash ~/Downloads/epaper-display.zip</code></pre></details>
+<details><summary>Linux or Windows</summary><p>Download the matching epaperctl binary and install Espressif esptool on PATH. Run epaperctl with the serial port and the path to your ZIP or extracted folder.</p>
+<pre><code>epaperctl flash -port COM3 epaper-display.zip</code></pre><p>On Linux use the device path, for example <code>/dev/ttyUSB0</code>.</p></details></li>
+<li><strong>Join Wi-Fi locally.</strong> After normal boot begins, hold S1/BOOT briefly within the first three seconds. Scan the private card with your phone, open <code>http://192.168.4.1/</code> and enter the destination Wi-Fi on the display’s setup page.</li>
+</ol></div>
+<p class="hint" id="delivery" hidden>Send HTML through your producer, then check status. A confirmed frame number means the receiver acknowledged that revision.</p></div>
+</section></main>
+<script>
+const release = "EPAPER_RELEASE_TAG";
+if (/^v\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(release)) {
+  for (const link of document.querySelectorAll("[data-kit]")) {
+    link.href += "/download/" + release + "/epaperctl-macos-" + link.dataset.kit + ".tar.gz";
+  }
 }
-endpoint().catch(e=>statusText.textContent=e.message);
-document.querySelector('#endpoint').onsubmit=async e=>{
- e.preventDefault();
- try{await endpoint({method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:input.value})});
- statusText.textContent='Saved';}catch(e){statusText.textContent=e.message}
+const byId = id => document.getElementById(id);
+const status = byId("status"), select = byId("devices"), address = byId("address");
+let selection = 0;
+async function request(path, method = "GET", body) {
+  const options = body ? {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {method};
+  const response = await fetch(path, options);
+  if (!response.ok) throw Error((await response.text()).trim() || "Request failed.");
+  return response.json();
+}
+function report(error) { status.textContent = error.message; }
+function setAddress(saved) {
+  address.value = saved;
+  byId("add").disabled = !saved;
+  byId("requires").hidden = Boolean(saved);
+}
+async function showDisplay() {
+  const ticket = ++selection, id = select.value;
+  byId("result").hidden = !id;
+  byId("install").hidden = byId("delivery").hidden = true;
+  if (!id) return;
+  const path = "/admin/devices/" + encodeURIComponent(id);
+  byId("state").textContent = "Checking…";
+  try {
+    const device = await request(path);
+    if (ticket !== selection) return;
+    byId("download").href = path + "/package";
+    byId("card").href = path + "/card.png";
+    byId("install").hidden = device.enrolled;
+    byId("delivery").hidden = !device.enrolled;
+    const frame = device.screen.confirmed;
+    byId("state").textContent = device.enrolled
+      ? [device.connected ? "Connected" : "Enrolled · Offline", frame ? "Confirmed frame " + frame : "Awaiting first frame confirmation"].join(" · ")
+      : "Awaiting enrollment";
+  } catch (error) { if (ticket === selection) byId("state").textContent = error.message; }
+}
+async function listDisplays(preferred) {
+  const displays = (await request("/admin/devices")) || [];
+  select.replaceChildren(new Option(displays.length ? "Select a display" : "No displays yet", ""));
+  for (const device of displays) select.add(new Option(device.name,device.id));
+  select.disabled = !displays.length;
+  select.value = preferred || (displays.length === 1 ? displays[0].id : "");
+  await showDisplay();
+}
+byId("endpoint").onsubmit = async event => {
+  event.preventDefault();
+  try { setAddress((await request("/admin/endpoint","PUT",{address:address.value.trim()})).address); status.textContent = "Manager address saved."; }
+  catch (error) { report(error); }
 };
-const form=document.querySelector("#display"), result=document.querySelector("#result");
-let devicePath="";
-const selector=document.querySelector("#devices");
-async function selectDisplay(id){
- devicePath=id?"/admin/devices/"+encodeURIComponent(id):"";
- result.hidden=!id;
- if(!id)return;
- document.querySelector("#download").href=devicePath+"/package";
- document.querySelector("#card").href=devicePath+"/card.png";
- await checkDisplay();
-}
-async function checkDisplay(){
- const path=devicePath;
- const response=await fetch(path);
- if(!response.ok)throw Error(await response.text());
- const device=await response.json();
- if(path!==devicePath)return;
- document.querySelector("#download").hidden=device.enrolled;
- document.querySelector("#card").hidden=device.enrolled;
- const frame=device.screen.confirmed;
- document.querySelector("#state").textContent=device.enrolled?
-  ["Enrolled",device.connected?"Connected":"No active connection",frame?"Confirmed frame "+frame:"Waiting for first frame confirmation"].join(" · "):
-  "Awaiting enrollment";
-}
-async function listDisplays(id){
- const response=await fetch("/admin/devices");
- if(!response.ok)throw Error(await response.text());
- const displays=await response.json();
- selector.replaceChildren(new Option("Select a display",""));
- for(const device of displays)selector.add(new Option(device.name,device.id));
- selector.value=id||(displays.length===1?displays[0].id:"");
- await selectDisplay(selector.value);
-}
-selector.onchange=()=>selectDisplay(selector.value).catch(e=>statusText.textContent=e.message);
-listDisplays("").catch(e=>statusText.textContent=e.message);
-
-form.onsubmit=async e=>{
- e.preventDefault();
- try{
-  const res=await fetch("/admin/devices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.elements.name.value})});
-  if(!res.ok)throw Error(await res.text());
-  const device=await res.json(); await listDisplays(device.id);statusText.textContent="";
- }catch(e){statusText.textContent=e.message}
+byId("display").onsubmit = async event => {
+  event.preventDefault();
+  byId("add").disabled = true;
+  try {
+    const device = await request("/admin/devices","POST",{name:byId("name").value.trim()});
+    byId("name").value = "";
+    await listDisplays(device.id);
+    status.textContent = "Display added. Save its package and setup card below.";
+  } catch (error) { report(error); }
+  finally { byId("add").disabled = false; }
 };
-document.querySelector("#check").onclick=()=>checkDisplay().catch(e=>statusText.textContent=e.message);
-</script></html>
+select.onchange = byId("check").onclick = showDisplay;
+request("/admin/endpoint").then(data => setAddress(data.address)).catch(report);
+listDisplays().catch(report);
+</script></body></html>

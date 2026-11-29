@@ -42,6 +42,11 @@ the release after its Release workflow succeeds and all assets and the image
 exist. Diagnose failed jobs before retrying; assets are never silently
 overwritten. CI does not flash devices.
 
+The macOS USB kits bundle the matching epaperctl and the official Espressif
+esptool 5.1.0 executable with its upstream license. Both archives are listed
+in SHA256SUMS. The released manager links to kits with the same release tag.
+
+
 ## Verification
 
 Quality covers lint, race/vet/module checks, three stable coverage runs, reachable

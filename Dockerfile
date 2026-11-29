@@ -4,6 +4,8 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
+ARG RELEASE_TAG
+RUN if [ -n "$RELEASE_TAG" ]; then sed -i "s/EPAPER_RELEASE_TAG/$RELEASE_TAG/" internal/adminserver/index.html; fi
 ARG TARGETOS=linux
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
