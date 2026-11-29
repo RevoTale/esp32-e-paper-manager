@@ -16,4 +16,5 @@ image=ghcr.io/revotale/esp32-e-paper-manager
 sed -E "s|$image:v[0-9]+[.][0-9]+[.][0-9]+}|$image:sha-$RELEASE_COMMIT}|" compose.yaml > "$release_dir/compose.yaml"
 grep -Fqx '    image: ${EPAPER_IMAGE:-'"$image:sha-$RELEASE_COMMIT"'}' "$release_dir/compose.yaml"
 bash scripts/package-mac-kit.sh
+bash scripts/package-platform-kits.sh
 (cd "$release_dir" && sha256sum epaper-esp32-7in5-v2.tar.gz COMMIT compose.yaml epaperctl-* > SHA256SUMS)

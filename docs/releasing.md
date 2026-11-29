@@ -34,7 +34,7 @@ an explicit reusable-workflow call after versioning, with no dependence on that
 suppressed event. Main releases are serialized without cancelling publication.
 Quality runs directly for pull requests and non-main branch pushes. On main the
 Release workflow invokes it once before versioning. During one hosted job,
-validation and packaging share Go build and module caches. Other runs start
+validation and packaging share Go build and module caches. Other firmware build jobs start
 with fresh caches.
 
 Release creation and firmware/image publication are separate operations. Use
@@ -42,9 +42,7 @@ the release after its Release workflow succeeds and all assets and the image
 exist. Diagnose failed jobs before retrying; assets are never silently
 overwritten. CI does not flash devices.
 
-The macOS USB kits bundle the matching epaperctl and the official Espressif
-esptool 5.1.0 executable with its upstream license. Both archives are listed
-in SHA256SUMS. The released manager links to kits with the same release tag.
+Release-matched setup ZIP templates for macOS and Linux (x64 and ARM64) and Windows x64 include the CLI and checksum-pinned upstream esptool. The manager streams the selected template with a private display.zip to authenticated operators. Public release archives contain no enrollment data. CI runs race, three stable coverage runs, and native/interop tests concurrently with the build and publication gates.
 
 
 ## Verification

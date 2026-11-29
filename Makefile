@@ -52,7 +52,8 @@ coverage:
 			diff -u "$(BUILD_DIR)/$$profile-1.sorted" "$(BUILD_DIR)/$$profile-$$trial.sorted"; \
 		done; \
 	done
-	go -C tools run ./cmd/worktree-covercheck -root .. -base "$(QUALITY_BASE_REF)" -profiles "$(BUILD_DIR)/coverage.out,$(BUILD_DIR)/tools-coverage.out" -min 90
+	go -C tools build -o "$(BUILD_DIR)/worktree-covercheck" ./cmd/worktree-covercheck
+	"$(BUILD_DIR)/worktree-covercheck" -root . -base "$(QUALITY_BASE_REF)" -profiles "$(BUILD_DIR)/coverage.out,$(BUILD_DIR)/tools-coverage.out" -min 90
 
 native-build:
 	cmake -S firmware/esp32/tests -B "$(BUILD_DIR)/native" -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
