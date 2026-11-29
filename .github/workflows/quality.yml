@@ -41,7 +41,7 @@ jobs:
             -v "$PWD:/workspaces/project" -w /workspaces/project epaper-dev \
             bash -c 'bash scripts/package-firmware.sh && bash scripts/package-operator.sh && bash scripts/stage-runtime-firmware.sh'
       - name: Build runtime image
-        run: docker build --build-arg TARGETARCH=amd64 --build-arg VCS_REF="$GITHUB_SHA" -t epaper-runtime .
+        run: docker build --build-arg RELEASE_TAG=v0.0.0-ci --build-arg TARGETARCH=amd64 --build-arg VCS_REF="$GITHUB_SHA" -t epaper-runtime .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: firmware-${{ github.sha }}
