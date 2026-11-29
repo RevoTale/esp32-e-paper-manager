@@ -14,12 +14,14 @@ Driver Board Rev3 with the monochrome 800×480 V2 panel.
 3. Add a display. Download its ZIP and save or print its QR card. The initial
    enrollment expires after 24 hours. Both the ZIP and the card contain the password for the display's setup
    network. Keep them private even after enrollment. Save the card for future moves.
-4. On the USB computer install Espressif esptool and download the release's
-   epaperctl binary for its OS/architecture. Verify the published checksums.
-   Rename the CLI to epaperctl and make it executable on Unix. Connect the
-   board and select its actual serial port:
+4. On Mac, extract the release kit `epaperctl-macos-arm64.tar.gz` (Apple silicon)
+   or `epaperctl-macos-amd64.tar.gz` (Intel). Open Terminal in the extracted
+   kit directory. Its launcher uses the bundled official Espressif esptool
+   [v5.1.0](https://github.com/espressif/esptool/releases/tag/v5.1.0). On Linux or Windows, use the matching standalone CLI and esptool on PATH.
+   Verify the release checksums. On Mac the interactive command lists USB ports and asks which display to flash. Pass `-port PORT` for scripts, Linux or Windows. Supply either the
+   downloaded ZIP or its extracted directory containing all four .bin files:
    ```sh
-   ./epaperctl flash -port /dev/cu.YOUR_SERIAL_PORT epaper-display.zip
+   ./epaperctl flash ~/Downloads/epaper-display
    ```
 5. After normal boot starts, hold S1/BOOT briefly during the first three
    seconds. Scan the card on a phone to join the display's private setup

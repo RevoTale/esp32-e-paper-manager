@@ -81,7 +81,9 @@ jobs:
           push: true
           provenance: true
           sbom: true
-          build-args: VCS_REF=${{ github.sha }}
+          build-args: |
+            VCS_REF=${{ github.sha }}
+            RELEASE_TAG=${{ inputs.release_tag }}
           tags: |
             ghcr.io/revotale/esp32-e-paper-manager:${{ inputs.release_tag }}
             ghcr.io/revotale/esp32-e-paper-manager:sha-${{ github.sha }}

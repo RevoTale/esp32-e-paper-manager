@@ -21,8 +21,12 @@ func flash(args []string, out io.Writer, invoke func([]string, io.Writer) error)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if fs.NArg() != 1 || !localPort(*port) {
-		return errors.New("usage: epaperctl flash -port LOCAL_SERIAL_PATH DISPLAY.zip")
+	if fs.NArg() != 1 {
+		return errors.New("usage: epaperctl flash [-port PORT] PACKAGE.zip|DIRECTORY")
+	}
+	selected, err := flashPort(*port, out)
+	if err != nil {
+		return err
 	}
 	segments, err := readPackage(fs.Arg(0))
 	if err != nil {
@@ -33,7 +37,7 @@ func flash(args []string, out io.Writer, invoke func([]string, io.Writer) error)
 		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	command := []string{"--chip", "esp32", "--port", *port, "write_flash"}
+	command := []string{"--chip", "esp32", "--port", selected, "write_flash"}
 	for _, s := range segments {
 		path := filepath.Join(dir, s.Name)
 		if err = os.WriteFile(path, s.Data, 0600); err != nil {
@@ -53,6 +57,9 @@ func readPackage(path string) ([]flashpackage.Segment, error) {
 	info, err := f.Stat()
 	if err != nil {
 		return nil, err
+	}
+	if info.IsDir() {
+		return flashpackage.ReadDirectory(path)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("expected a regular package file")
