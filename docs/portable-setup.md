@@ -26,6 +26,12 @@ Driver Board Rev3 with the monochrome 800×480 V2 panel.
    revision. A moving display keeps its saved manager identity and device key.
    Use the same card or USB command to change only its destination network.
 
+If the display connects before its first dashboard appears, check **Confirmed frame**.
+The receiver can draw its own status just before the first HTML frame is due.
+When it reports a refresh cooldown, the manager keeps the connection, queries
+the refused transaction, waits for the panel and delivers the latest scene.
+You can leave the display powered throughout.
+
 ## CLI equivalents
 
 Set `EPAPER_ADMIN_PASSWORD` in the operator environment. For a forwarded

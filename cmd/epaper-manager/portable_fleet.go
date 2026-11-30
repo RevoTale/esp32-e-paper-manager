@@ -67,7 +67,7 @@ func (f *portableFleet) display(id [16]byte, key [32]byte) (*portableScreen, err
 		defer func() { _ = d.hub.Close() }()
 		if err := d.pump.Run(ctx); err != nil && ctx.Err() == nil {
 			d.failed.Store(true)
-			slog.Error("display delivery stopped", "device", hex.EncodeToString(id[:]))
+			slog.Error("display delivery stopped", "device", hex.EncodeToString(id[:]), "error", err)
 		}
 	})
 	return d, nil

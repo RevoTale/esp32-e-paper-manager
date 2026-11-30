@@ -82,6 +82,37 @@ func TestRecoveryUnconfirmedRendersFreshLatestWithoutNewAuthorRevision(t *testin
 	}
 }
 
+func TestReceiverDeferralWaitsAndConfirmsLatestWithoutReconnect(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sender := &recoveringSender{ready: func(context.Context) (screendelivery.Readiness, error) {
+		return screendelivery.Readiness{}, nil
+	}}
+	p, s, clock := recoveryPump(t, sender)
+	submitCycle(t, s, clock, "first")
+	var first time.Duration
+	sends := 0
+	sender.send = func(context.Context, display.Frame) error {
+		sends++
+		if sends == 1 {
+			first = clock.tick
+			submitCycle(t, s, clock, "newest")
+			return screendelivery.Deferred{Delay: 15 * time.Second}
+		}
+		if clock.tick-first < 15*time.Second {
+			t.Fatal("receiver deadline ignored")
+		}
+		cancel()
+		return nil
+	}
+	if err := p.Run(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if sends != 2 || s.Status().Confirmed != 2 || !s.Status().RefreshTrusted {
+		t.Fatal(sends, s.Status())
+	}
+}
+
 func TestRecoveryIdlePeerChangeDoesNotRedrawUnlessResync(t *testing.T) {
 	for _, resync := range []bool{false, true} {
 		t.Run(map[bool]string{false: "same-boot", true: "new-boot"}[resync], func(t *testing.T) {
