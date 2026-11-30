@@ -37,7 +37,7 @@ func flash(args []string, out io.Writer, invoke func([]string, io.Writer) error)
 		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	command := []string{"--chip", "esp32", "--port", selected, "write_flash"}
+	command := []string{"--chip", "esp32", "--port", selected, "write-flash"}
 	for _, s := range segments {
 		path := filepath.Join(dir, s.Name)
 		if err = os.WriteFile(path, s.Data, 0600); err != nil {

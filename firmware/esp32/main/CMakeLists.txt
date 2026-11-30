@@ -1,4 +1,4 @@
-idf_component_register(SRCS "main.c" "runtime.c" "../core/bytes.c" "../core/epoch.c"
+idf_component_register(SRCS "main.c" "runtime.c" "../core/status_card.c" "../core/bytes.c" "../core/epoch.c"
     "../platform/bootstrap.c" "../core/wifi_usb.c" "../core/config.c" "../core/provision.c" "../core/wire.c"
     "../core/secure.c" "../core/secure_record.c" "../core/screen.c"
     "../core/screen_frame.c" "../core/screen_reply.c" "../platform/storage.c" "../platform/uart.c"

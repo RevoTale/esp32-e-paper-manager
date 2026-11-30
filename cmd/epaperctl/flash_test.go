@@ -32,7 +32,7 @@ func TestFlashUsesFixedSegmentsAndRemovesPrivateCopy(t *testing.T) {
 	var temp string
 	err := flash(args, io.Discard, func(args []string, _ io.Writer) error {
 		offsets := []string{"0x1000", "0x8000", "0x10000", "0x3f0000"}
-		if len(args) != 13 || args[4] != "write_flash" {
+		if len(args) != 13 || args[4] != "write-flash" {
 			t.Fatal(args)
 		}
 		for i, offset := range offsets {

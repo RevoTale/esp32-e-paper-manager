@@ -9,6 +9,8 @@ typedef struct {
     ep_owner owner;
     ep_panel75 panel;
     ep_channel usb, network;
+    unsigned status_card;
     bool boot_safe, network_fenced;
 } ep_runtime;
 void ep_runtime_run(ep_runtime *);
+void ep_runtime_status(ep_runtime *, uint64_t now);

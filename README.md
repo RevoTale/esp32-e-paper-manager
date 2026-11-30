@@ -36,3 +36,7 @@ refresh completion in logs is not a substitute for visually checking a frame.
 
 See [documentation](docs/README.md) for supported properties, protocol,
 security boundaries, source references and known limitations.
+
+If setup reports **Wi-Fi connected** while the manager shows **Awaiting enrollment**,
+run `./epaperctl diagnose -port PORT` from the kit. Match the reported stage to
+the [connection troubleshooting guide](docs/portable-setup.md#wi-fi-connected-but-enrollment-is-pending).

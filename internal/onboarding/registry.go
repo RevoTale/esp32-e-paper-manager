@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/RevoTale/esp32-e-paper-manager/internal/bootstrap"
 	"os"
 	"path/filepath"
@@ -95,8 +96,11 @@ func (r *Registry) Pending(id [16]byte) (bootstrap.Record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	record, err := r.read(id)
-	if err != nil || record.Pending == nil || !r.now().Before(record.Expires) {
+	if err != nil || record.Pending == nil {
 		return bootstrap.Record{}, ErrEnrollment
+	}
+	if !r.now().Before(record.Expires) {
+		return bootstrap.Record{}, fmt.Errorf("setup kit expired: %w", ErrEnrollment)
 	}
 	return *record.Pending, nil
 }
@@ -190,4 +194,11 @@ func (r *Registry) List() ([]Device, error) {
 		out = append(out, record.Device)
 	}
 	return out, nil
+}
+
+// Delete permanently revokes both a pending bootstrap and an enrolled key.
+func (r *Registry) Delete(id [16]byte) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return os.Remove(r.path(id))
 }

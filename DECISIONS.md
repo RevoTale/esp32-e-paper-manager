@@ -4,6 +4,8 @@ Keep stable IDs, newest first. Each record gives the reason, scope and status. A
 
 | ID | Topic | Reason | Status |
 | --- | --- | --- | --- |
+| [017](decisions/017-device-status-and-revocation.md) | Local diagnostics and revocation | Locate failed connections and disconnect retired displays | Accepted |
+| [016](decisions/016-terminal-usb-kit.md) | Terminal USB kit | Set up locally with bundled tools | Accepted |
 | [015](decisions/015-portable-display-onboarding.md) | One manager, GUI and CLI, one flashable package, local Wi-Fi setup | Prepare the screen once and move it between networks | Accepted for the next update |
 
 ## Earlier decisions

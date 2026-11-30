@@ -17,6 +17,8 @@ static mbedtls_ssl_config config;
 static mbedtls_x509_crt anchor;
 static uint8_t expected[32];
 static bool matched;
+static uint8_t certificate_failure;
+uint8_t ep_tls_failure_stage(void) { return certificate_failure; }
 static int socket_fd;
 
 static int random_bytes(void *unused, unsigned char *out, size_t len) {
@@ -38,9 +40,13 @@ static int verify(void *unused, mbedtls_x509_crt *crt, int depth, uint32_t *flag
     // the trust anchor. All other validation flags stay in force.
     uint8_t digest[32];
     if (depth != 0 || mbedtls_sha256(crt->raw.p, crt->raw.len, digest, 0) ||
-        mbedtls_ct_memcmp(expected, digest, sizeof digest)) return MBEDTLS_ERR_X509_CERT_VERIFY_FAILED;
+        mbedtls_ct_memcmp(expected, digest, sizeof digest)) {
+        certificate_failure=9;
+        return MBEDTLS_ERR_X509_CERT_VERIFY_FAILED;
+    }
     *flags &= ~(uint32_t)MBEDTLS_X509_BADCERT_NOT_TRUSTED;
     matched = *flags == 0;
+    if (!matched) certificate_failure=10;
     return 0;
 }
 static int nibble(char c) {
@@ -54,7 +60,7 @@ static bool wait_tls(int fd, int code, int64_t deadline, uint64_t connection) {
     return ep_net_ready(fd, code == MBEDTLS_ERR_SSL_WANT_WRITE, deadline, connection);
 }
 bool ep_tls_start(int fd, const char *host, const char *hex, uint64_t connection) {
-    socket_fd = fd; matched = false;
+    socket_fd = fd; matched = false; certificate_failure=0;
     mbedtls_ssl_init(&client); mbedtls_ssl_config_init(&config); mbedtls_x509_crt_init(&anchor);
     if (strlen(hex) != 64 || psa_crypto_init() != PSA_SUCCESS) return false;
     for (size_t i = 0; i < sizeof expected; i++) {

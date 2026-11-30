@@ -3,6 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"github.com/RevoTale/esp32-e-paper-manager/network"
+	"github.com/RevoTale/esp32-e-paper-manager/screenpeer"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -149,5 +154,44 @@ func stopDisplayTransport(t *testing.T, d *portableScreen) {
 			t.Fatal("closed transport did not stop delivery")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestPortableRevokeClosesOfferedSocket(t *testing.T) {
+	reg, err := onboarding.OpenRegistry(t.TempDir())
+	mustSucceed(t, err)
+	_, b, err := reg.Issue("desk", "tls://paper.example:9757#"+strings.Repeat("a", 64))
+	mustSucceed(t, err)
+	key := [32]byte{3}
+	mustSucceed(t, reg.Redeem(b.ID, b.Code, key))
+	cfg, err := parseConfig(wifiArgs())
+	mustSucceed(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	f := &portableFleet{ctx: ctx, reg: reg, conf: cfg.screen, token: []byte(strings.Repeat("a", 32)), displays: make(map[[16]byte]*portableScreen)}
+	defer func() { cancel(); f.workers.Wait() }()
+	a, c := net.Pipe()
+	defer func() { _ = c.Close() }()
+	mustSucceed(t, c.SetDeadline(time.Now().Add(3*time.Second)))
+	done := make(chan error, 1)
+	go func() { done <- f.offer(ctx, b.ID, key, a) }()
+	life, err := network.NewLifetime([8]byte{1}, 1)
+	mustSucceed(t, err)
+	_, err = screenpeer.Device(c, key, b.ID, life, time.Now())
+	mustSucceed(t, err)
+	mustSucceed(t, <-done)
+	stats := f.stats(b.ID)
+	if stats.Bytes == 0 || stats.SentAt == nil || stats.ConnectedAt == nil {
+		t.Fatal(stats)
+	}
+	mustSucceed(t, f.remove(b.ID))
+	var data [1]byte
+	if _, err = c.Read(data[:]); !errors.Is(err, io.EOF) {
+		t.Fatal(err)
+	}
+	if f.stats(b.ID).Bytes != 0 || f.remove(b.ID) == nil {
+		t.Fatal("revoked display retained")
+	}
+	if err = f.offer(ctx, b.ID, key, c); err == nil {
+		t.Fatal("re-admitted")
 	}
 }

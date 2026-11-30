@@ -26,6 +26,8 @@ type portableScreen struct {
 	api    *manager.ScreenAPI
 	pump   *manager.ScreenPump
 	failed atomic.Bool
+	cancel context.CancelFunc
+	meter  linkMeter
 }
 
 type portableFleet struct {
@@ -58,10 +60,12 @@ func (f *portableFleet) display(id [16]byte, key [32]byte) (*portableScreen, err
 	if err != nil {
 		return nil, err
 	}
+	ctx, cancel := context.WithCancel(f.ctx)
+	d.cancel = cancel
 	f.displays[id] = d
 	f.workers.Go(func() {
 		defer func() { _ = d.hub.Close() }()
-		if err := d.pump.Run(f.ctx); err != nil && f.ctx.Err() == nil {
+		if err := d.pump.Run(ctx); err != nil && ctx.Err() == nil {
 			d.failed.Store(true)
 			slog.Error("display delivery stopped", "device", hex.EncodeToString(id[:]))
 		}
@@ -123,7 +127,12 @@ func (f *portableFleet) offer(ctx context.Context, id [16]byte, key [32]byte, co
 	if err != nil {
 		return err
 	}
-	return d.hub.Offer(ctx, conn)
+	if err = d.hub.Offer(ctx, &meteredConn{Conn: conn, meter: &d.meter, id: id}); err != nil {
+		return err
+	}
+	d.meter.established()
+	slog.Info("device authenticated", "device", hex.EncodeToString(id[:]))
+	return nil
 }
 
 func (f *portableFleet) status(id [16]byte) (bool, manager.ScreenStatus) {

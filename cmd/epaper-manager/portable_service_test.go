@@ -4,12 +4,15 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
+	"github.com/RevoTale/esp32-e-paper-manager/internal/adminserver"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,8 +64,9 @@ func TestPortableServiceStartsAllThreeListeners(t *testing.T) {
 		t.Fatal(metadata)
 	}
 	state := filepath.Join(dir, "portable")
-	testLoopbackAPI(t, endpoints["127.0.0.1:8443"], state)
 	testPortableDeviceTLS(t, endpoints[":9757"], state)
+	testLoopbackAPI(t, endpoints["127.0.0.1:8443"], state)
+	verifyAdminStatsAndDelete(t, endpoints["127.0.0.1:8080"], state)
 }
 
 func testLoopbackAPI(t *testing.T, address, state string) {
@@ -79,6 +83,7 @@ func testLoopbackAPI(t *testing.T, address, state string) {
 	resp, err := c.Get("https://" + address + "/v2/screen/status")
 	mustSucceed(t, err)
 	mustSucceed(t, resp.Body.Close())
+	verifyProducerUpload(t, &c, address, state)
 	if resp.StatusCode != 401 {
 		t.Fatal(resp.StatusCode)
 	}
@@ -138,5 +143,77 @@ func testEnrolledHello(t *testing.T, socket *tls.Conn, id [16]byte, key [32]byte
 	mustSucceed(t, err)
 	if msg.Kind != screenwire.Hello {
 		t.Fatalf("first encrypted command %d", msg.Kind)
+	}
+}
+
+func verifyProducerUpload(t *testing.T, c *http.Client, address, state string) {
+	t.Helper()
+	token, err := readSecret(filepath.Join(state, "credentials", "api-token"))
+	mustSucceed(t, err)
+	endpoint := "https://" + address + "/v2/screen"
+	call := func(method, tag string) *http.Response {
+		req, err := http.NewRequest(method, endpoint, strings.NewReader("<p>Enrollment succeeded</p>"))
+		mustSucceed(t, err)
+		req.Header.Set("Authorization", "Bearer "+string(token))
+		req.Header.Set("Content-Type", "text/html")
+		req.Header.Set("If-Match", tag)
+		resp, err := c.Do(req)
+		mustSucceed(t, err)
+		mustSucceed(t, resp.Body.Close())
+		return resp
+	}
+	snapshot := call("GET", "")
+	if snapshot.StatusCode != 200 {
+		t.Fatal(snapshot.Status)
+	}
+	if res := call("PUT", snapshot.Header.Get("ETag")); res.StatusCode != 202 {
+		t.Fatal(res.Status)
+	}
+}
+
+func verifyAdminStatsAndDelete(t *testing.T, address, state string) {
+	t.Helper()
+	reg, err := onboarding.OpenRegistry(state)
+	mustSucceed(t, err)
+	id, err := reg.OnlyEnrolled()
+	mustSucceed(t, err)
+	url := "http://" + address + "/admin/devices/" + hex.EncodeToString(id[:])
+	call := func(method string) *http.Response {
+		req, err := http.NewRequest(method, url, nil)
+		mustSucceed(t, err)
+		req.SetBasicAuth("admin", "test-only")
+		resp, err := http.DefaultClient.Do(req)
+		mustSucceed(t, err)
+		return resp
+	}
+	resp := call("GET")
+	var stats adminserver.LinkStats
+	mustSucceed(t, json.NewDecoder(resp.Body).Decode(&stats))
+	mustSucceed(t, resp.Body.Close())
+	if stats.SentAt == nil || stats.ConnectedAt == nil || stats.Bytes == 0 {
+		t.Fatal(stats)
+	}
+	resp = call("DELETE")
+	mustSucceed(t, resp.Body.Close())
+	if resp.StatusCode != 204 {
+		t.Fatal(resp.Status)
+	}
+	resp = call("GET")
+	mustSucceed(t, resp.Body.Close())
+	if resp.StatusCode != 404 {
+		t.Fatal(resp.Status)
+	}
+}
+
+func TestPlainTCPProbeClosesWithoutEnrolling(t *testing.T) {
+	f := new(portableFleet)
+	a, c := net.Pipe()
+	done := make(chan struct{})
+	go func() { defer close(done); f.accept(t.Context(), a, &tls.Config{MinVersion: tls.VersionTLS13}) }()
+	mustSucceed(t, c.Close())
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("TCP probe retained")
 	}
 }

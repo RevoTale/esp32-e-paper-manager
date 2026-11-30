@@ -18,7 +18,7 @@ func TestAdminEndpointRoundTrip(t *testing.T) {
 	mustSucceed(t, err)
 	registry, err := onboarding.OpenRegistry(t.TempDir())
 	mustSucceed(t, err)
-	server := httptest.NewServer(adminserver.New(s, registry, t.TempDir(), "test-only", nil))
+	server := httptest.NewServer(adminserver.New(s, registry, t.TempDir(), "test-only", nil, adminserver.Operations{}))
 	defer server.Close()
 	var out bytes.Buffer
 	command := func(password string, args ...string) error {
@@ -45,7 +45,7 @@ func TestOperatorCanFindDisplayAfterReload(t *testing.T) {
 	mustSucceed(t, err)
 	registry, err := onboarding.OpenRegistry(dir)
 	mustSucceed(t, err)
-	server := httptest.NewServer(adminserver.New(settings, registry, dir, "local-only", nil))
+	server := httptest.NewServer(adminserver.New(settings, registry, dir, "local-only", nil, adminserver.Operations{}))
 	defer server.Close()
 	var out bytes.Buffer
 	call := func(args ...string) error {
@@ -72,6 +72,10 @@ func TestOperatorCanFindDisplayAfterReload(t *testing.T) {
 	}
 	if call("package", added.ID, filepath.Join(dir, "pack")) == nil {
 		t.Fatal("missing firmware")
+	}
+	mustSucceed(t, call("delete", added.ID))
+	if call("status", added.ID) == nil {
+		t.Fatal("deleted display still available")
 	}
 }
 

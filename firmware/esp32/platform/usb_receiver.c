@@ -13,7 +13,7 @@
 static bool read_record(ep_message *m) {
     int64_t deadline = esp_timer_get_time() + 5000000;
     if (!ep_uart_read(m->bytes + 1, 3, deadline)) return false;
-    if (!memcmp(m->bytes, "EPST", 4)) { m->size = 4; return true; }
+    if (!memcmp(m->bytes, "EPST", 4) || !memcmp(m->bytes, "EPDG", 4)) { m->size = 4; return true; }
     if (!memcmp(m->bytes, "EPW1", 4)) {
         m->size = EP_WIFI_REQUEST;
         return ep_uart_read(m->bytes+4,EP_WIFI_REQUEST-4,deadline) && ep_wifi_usb_valid(m->bytes);
@@ -48,6 +48,13 @@ static void receive(void *context) {
         if (valid && request.size == 4) {
             // Read-only setup probes do not take ownership or interrupt network delivery.
             uint8_t health[8], status[5] = {'E','P','S','A',0};
+            if (!memcmp(request.bytes, "EPDG", 4)) {
+                uint8_t detail[28] = {'E','P','D','1'};
+                ep_network_details(detail + 4);
+                ep_network_log(detail + 8);
+                (void)ep_uart_write(detail, sizeof detail);
+                continue;
+            }
             ep_network_health(health);
             if (ep_radio_online()) status[4] = health[1] == 5 ? 2 : 1;
             (void)ep_uart_write(status, sizeof status);
