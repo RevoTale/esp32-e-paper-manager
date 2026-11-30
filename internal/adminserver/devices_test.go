@@ -32,7 +32,7 @@ func adminTest(t *testing.T, password string) adminFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return adminFixture{New(s, r, dir, password, func([16]byte) (bool, manager.ScreenStatus) { return true, manager.ScreenStatus{Confirmed: 7} }), dir, r}
+	return adminFixture{New(s, r, dir, password, func([16]byte) (bool, manager.ScreenStatus) { return true, manager.ScreenStatus{Confirmed: 7} }, Operations{}), dir, r}
 }
 func (f adminFixture) request(t *testing.T, method, path, body, kind, pass string, code int) *httptest.ResponseRecorder {
 	t.Helper()
@@ -117,4 +117,44 @@ func TestEnrolledPackageCannotBeDownloadedAgain(t *testing.T) {
 	if strings.Contains(out.Body.String(), "synthetic-private-value") {
 		t.Fatal("leaked invalid record")
 	}
+}
+
+func TestDeleteRevokesKit(t *testing.T) {
+	f := adminTest(t, "local")
+	d, _, err := f.reg.Issue("desk", "tls://paper.example:9757#"+strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/admin/devices/" + d.ID
+	f.request(t, "DELETE", path, "", "", "bad", 401)
+	f.request(t, "DELETE", "/admin/devices/wrong", "", "", "local", 404)
+	f.request(t, "DELETE", path, "", "", "local", 204)
+	f.request(t, "DELETE", path, "", "", "local", 404)
+	f.request(t, "GET", path+"/card.png", "", "", "local", 404)
+}
+
+func TestOperationsReportStorageErrorAndLinkStats(t *testing.T) {
+	dir := t.TempDir()
+	reg, err := onboarding.OpenRegistry(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := onboarding.OpenSettings(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _, err := reg.Issue("desk", "tls://paper.example:9757#"+strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := adminFixture{New(s, reg, dir, "local", nil, Operations{
+		Stats:  func([16]byte) LinkStats { return LinkStats{Bytes: 42} },
+		Remove: func([16]byte) error { return os.ErrPermission },
+	}), dir, reg}
+	path := "/admin/devices/" + d.ID
+	resp := f.request(t, "GET", path, "", "", "local", 200)
+	if !strings.Contains(resp.Body.String(), `"bytes_sent":42`) {
+		t.Fatal(resp.Body)
+	}
+	f.request(t, "DELETE", path, "", "", "local", 500)
 }

@@ -17,7 +17,7 @@ import (
 // Admin serves the private HTTP interface behind the operator's VPN, SSH tunnel or proxy.
 type DisplayStatus func([16]byte) (bool, manager.ScreenStatus)
 
-func New(settings *onboarding.Settings, registry *onboarding.Registry, firmwareDir, password string, status DisplayStatus) http.Handler {
+func New(settings *onboarding.Settings, registry *onboarding.Registry, firmwareDir, password string, status DisplayStatus, ops Operations) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -46,7 +46,11 @@ func New(settings *onboarding.Settings, registry *onboarding.Registry, firmwareD
 		}
 		writeAddress(w, settings)
 	})
-	devices{settings, registry, firmwareDir, status}.routes(mux)
+	if ops.Remove == nil {
+		ops.Remove = registry.Delete
+	}
+	mux.HandleFunc("DELETE /admin/devices/{id}", ops.remove)
+	devices{settings, registry, firmwareDir, status, ops.Stats}.routes(mux)
 	protected := http.NewCrossOriginProtection().Handler(mux)
 	want := sha256.Sum256([]byte(password))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

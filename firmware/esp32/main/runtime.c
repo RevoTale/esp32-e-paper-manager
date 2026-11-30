@@ -1,6 +1,8 @@
 #include "runtime.h"
 #include "network.h"
 #include "wifi_usb.h"
+#include "status_card.h"
+#include "network_state.h"
 #include "esp_timer.h"
 #include "esp_task_wdt.h"
 #include "mbedtls/platform_util.h"
@@ -73,7 +75,7 @@ void ep_runtime_run(ep_runtime *r) {
         ep_channel *channel = &r->usb; ep_source source = EP_USB;
         if (xQueueReceive(channel->requests, &request, 0) != pdTRUE) {
             channel = &r->network; source = EP_NETWORK;
-            if (xQueueReceive(channel->requests, &request, pdMS_TO_TICKS(10)) != pdTRUE) continue;
+            if (xQueueReceive(channel->requests, &request, pdMS_TO_TICKS(10)) != pdTRUE) { ep_runtime_status(r, now_ms()); continue; }
         }
         if (!request.size) ep_owner_closed(&r->owner, source, request.connection);
         else {
@@ -84,4 +86,10 @@ void ep_runtime_run(ep_runtime *r) {
         mbedtls_platform_zeroize(&request, sizeof request);
         mbedtls_platform_zeroize(&reply, sizeof reply);
     }
+}
+void ep_runtime_status(ep_runtime *r, uint64_t now) {
+    if (r->owner.source == EP_USB || now-r->screen.last_refresh < r->screen.config.minimum_full_ms) return;
+    uint8_t details[4]; ep_network_details(details);
+    if (ep_status_render(&r->screen, &r->status_card, now, details))
+        r->screen.last_refresh = r->screen.observed = now_ms();
 }

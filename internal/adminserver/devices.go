@@ -19,6 +19,7 @@ type devices struct {
 	registry    *onboarding.Registry
 	firmwareDir string
 	live        DisplayStatus
+	stats       func([16]byte) LinkStats
 }
 
 func (d devices) routes(m *http.ServeMux) {
@@ -82,11 +83,16 @@ func (d devices) status(w http.ResponseWriter, r *http.Request) {
 	if d.live != nil {
 		connected, state = d.live(id)
 	}
+	var stats LinkStats
+	if d.stats != nil {
+		stats = d.stats(id)
+	}
 	_ = json.NewEncoder(w).Encode(struct {
+		LinkStats
 		onboarding.Device
 		Connected bool                 `json:"connected"`
 		Screen    manager.ScreenStatus `json:"screen"`
-	}{device, connected, state})
+	}{stats, device, connected, state})
 }
 
 func (d devices) list(w http.ResponseWriter, _ *http.Request) {

@@ -50,7 +50,7 @@ func observeSetup(probe func() (byte, error), out io.Writer, deadline <-chan tim
 	for {
 		select {
 		case <-deadline:
-			return errors.New("manager connection unconfirmed; check Wi-Fi and manager address. To retry Wi-Fi, choose option 2")
+			return errors.New("manager connection unconfirmed; run epaperctl diagnose -port PORT and check the manager logs")
 		default:
 		}
 		state, err := probe()

@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"flag"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -63,7 +64,7 @@ func servePortable(parent context.Context, args []string) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	fleet := &portableFleet{ctx: ctx, conf: conf, reg: reg, token: token, displays: make(map[[16]byte]*portableScreen)}
-	handler := adminserver.New(settings, reg, "/usr/share/epaper/firmware", os.Getenv("EPAPER_ADMIN_PASSWORD"), fleet.status)
+	handler := adminserver.New(settings, reg, "/usr/share/epaper/firmware", os.Getenv("EPAPER_ADMIN_PASSWORD"), fleet.status, adminserver.Operations{Stats: fleet.stats, Remove: fleet.remove})
 	done := make(chan error, 3)
 	go func() { done <- portableHTTP(ctx, httpServer(*admin, handler), "", "") }()
 	go func() {
@@ -130,6 +131,9 @@ func (f *portableFleet) accept(ctx context.Context, conn net.Conn, config *tls.C
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	if err := f.reg.AcceptDevice(ctx, tls.Server(conn, config), f.offer); err != nil {
+		if ctx.Err() == nil {
+			slog.Warn("device connection failed", "error", err)
+		}
 		_ = conn.Close()
 	}
 }

@@ -184,3 +184,12 @@ add_executable(mobile_tls_cli mobile_tls_cli.c ../platform/device_tls.c ../platf
 target_include_directories(mobile_tls_cli PRIVATE ../platform net_stubs)
 target_link_libraries(mobile_tls_cli PRIVATE mbedtls)
 target_compile_options(mobile_tls_cli PRIVATE -Wall -Wextra -Werror)
+
+add_executable(status_card_test status_card_test.c ../core/status_card.c)
+target_include_directories(status_card_test PRIVATE ../core ${MBEDTLS_ROOT}/include)
+target_compile_options(status_card_test PRIVATE -Wall -Wextra -Werror -Wconversion)
+add_test(NAME status_card COMMAND status_card_test)
+add_executable(retry_test retry_test.c)
+target_include_directories(retry_test PRIVATE ../core)
+target_compile_options(retry_test PRIVATE -Wall -Wextra -Werror -Wconversion)
+add_test(NAME connection_retry COMMAND retry_test)

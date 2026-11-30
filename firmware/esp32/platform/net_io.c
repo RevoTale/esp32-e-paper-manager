@@ -36,7 +36,7 @@ bool ep_net_write(int fd, const void *bytes, size_t n, int64_t deadline, uint64_
 }
 int ep_net_dial(const char *host, const char *port, uint64_t connection) {
     struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM}, *addresses;
-    if (getaddrinfo(host, port, &hints, &addresses) != 0) return -1;
+    if (getaddrinfo(host, port, &hints, &addresses) != 0) return -2;
     int socket_fd = -1;
     int64_t deadline = esp_timer_get_time() + 10000000;
     for (struct addrinfo *a = addresses; a && ep_network_live(connection); a = a->ai_next) {

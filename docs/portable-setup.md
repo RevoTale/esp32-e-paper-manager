@@ -47,3 +47,41 @@ Back up the manager volume privately. For an existing pinned device use the
 The public platform ZIP contains tools only. Download the personalized ZIP from the manager when setting up a new screen. Its `display.zip` is private. Setup on the USB host reads it relative to the executable, regardless of the working directory. Running option 2 on an enrolled screen keeps the key and manager address.
 
 If the port list is empty, check that the USB cable carries data. If Linux reports permission denied, grant the operator access to that serial device using the distribution's serial-device group and reopen the terminal. Leave the port closed in other serial monitors. A missing USB receipt or a manager timeout is not a reason to reflash: first check the device, network and endpoint. Only an authenticated session produces the final success message.
+
+### Wi-Fi connected but enrollment is pending
+
+Leave the display powered. Run the kit's read-only command with the same USB
+port selected during setup, for example `./epaperctl diagnose -port /dev/cu.usbmodem123`.
+It reports the current stage, the last failed stage and the retry count since boot.
+On Windows use `epaperctl.exe diagnose -port COM4` with your port.
+A successful TCP probe from a laptop only verifies the laptop's route.
+
+| Last failed stage | What to check |
+| --- | --- |
+| Wi-Fi join | Station signal, credentials and compatible access point |
+| DNS resolution | Device-facing hostname resolves on the display's network |
+| TCP connect | Published device port, routing and firewall |
+| TLS verification | Correct device listener, manager identity and kit pin |
+| Bootstrap enrollment | Manager logs, pending kit expiry, deleted device or different manager volume |
+| Device authentication | Manager has the key for this display |
+| Authenticated session | An established link ended. Check whether the next attempt succeeds |
+
+The display coalesces status changes into a full-screen card at the panel's normal
+full-refresh interval. A status card replaces previous content and invalidates
+the partial-update baseline. A producer update can draw the dashboard again.
+USB diagnostics remain available while waiting for a physical refresh.
+
+The selected display in the admin UI refreshes every two seconds. Bytes sent
+counts manager writes on the device protocol stream, including its authentication
+messages, after bootstrap. TLS/TCP headers and retransmissions are outside this
+counter. Last connected records successful device authentication. Last sent records
+the last positive write, which can precede a display acknowledgment. Both
+timestamps and counters start fresh when the manager restarts.
+
+**Delete display** closes its sessions and removes its stored enrollment.
+The terminal equivalent is `epaperctl device delete ID`. Set up a new display
+to enroll the hardware again.
+
+USB diagnostics also show the four most recent connection failures with seconds
+since boot. A pin mismatch means the listener presented a different certificate
+from the one in the kit. Check the endpoint and the manager's persisted volume.

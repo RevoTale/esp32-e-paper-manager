@@ -73,9 +73,16 @@ func deviceOperation(words []string) (operation, error) {
 		return op, errors.New("expected a 32-digit hexadecimal display ID")
 	}
 	op.path = "admin/devices/" + words[2]
+	if len(words) == 3 && words[1] == "delete" {
+		op.method = http.MethodDelete
+		return op, nil
+	}
 	if len(words) == 3 && words[1] == "status" {
 		return op, nil
 	}
+	return outputOperation(words, op)
+}
+func outputOperation(words []string, op operation) (operation, error) {
 	if len(words) != 4 || words[3] == "" {
 		return op, errors.New("expected a private output file path")
 	}
@@ -92,6 +99,9 @@ func deviceOperation(words []string) (operation, error) {
 }
 
 func run(args []string, getenv func(string) string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "diagnose" {
+		return diagnose(args[1:], out, serial.Open)
+	}
 	if len(args) == 1 && args[0] == "setup" {
 		return terminalSetup(out)
 	}
@@ -101,6 +111,9 @@ func run(args []string, getenv func(string) string, out io.Writer) error {
 	if len(args) > 0 && args[0] == "flash" {
 		return flash(args[1:], out, esptool)
 	}
+	return runRemote(args, getenv, out)
+}
+func runRemote(args []string, getenv func(string) string, out io.Writer) error {
 	flags := flag.NewFlagSet("epaperctl", flag.ContinueOnError)
 	server := flags.String("server", "http://127.0.0.1:8080", "private manager URL")
 	if err := flags.Parse(args); err != nil {
@@ -142,6 +155,9 @@ func (op operation) send(req *http.Request, out io.Writer) error {
 		return err
 	}
 	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode == http.StatusNoContent && op.method == http.MethodDelete {
+		return nil
+	}
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusCreated {
 		return fmt.Errorf("manager returned HTTP %d", res.StatusCode)
 	}

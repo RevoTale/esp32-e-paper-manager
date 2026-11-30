@@ -40,8 +40,8 @@ details {margin-top:1rem} summary {font-weight:650;cursor:pointer} [hidden] {dis
 <p id="status" role="status"></p>
 <section><h2>Your displays</h2>
 <label for="devices">Display</label><select id="devices" disabled><option value="">Loading displays…</option></select>
-<div id="result" hidden>
-<div class="actions"><output id="state" aria-live="polite"></output><button id="check" type="button">Check status</button></div>
+<div id="result" hidden><p id="traffic"></p>
+<div class="actions"><output id="state" aria-live="polite"></output><button id="check" type="button">Check status</button><button id="remove" type="button">Delete display</button></div>
 <div id="install" hidden><h3>Install this display</h3>
 <ol><li><strong>Download one private ZIP.</strong> Choose the computer you will plug the display into. Enroll within 24 hours.
 <label for="platform">Computer</label><select id="platform"><option value="macos-arm64">Mac · Apple silicon</option><option value="macos-amd64">Mac · Intel</option><option value="windows-amd64">Windows · x64</option><option value="linux-amd64">Linux · x64</option><option value="linux-arm64">Linux · ARM64</option></select>
@@ -54,12 +54,12 @@ details {margin-top:1rem} summary {font-weight:650;cursor:pointer} [hidden] {dis
 <script>
 const byId = id => document.getElementById(id);
 const status = byId("status"), select = byId("devices"), address = byId("address");
-let selection = 0;
+let selection = 0, previousSample;
 async function request(path, method = "GET", body) {
   const options = body ? {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {method};
   const response = await fetch(path, options);
   if (!response.ok) throw Error((await response.text()).trim() || "Request failed.");
-  return response.json();
+  return response.status === 204 ? null : response.json();
 }
 function report(error) { status.textContent = error.message; }
 function setAddress(saved) {
@@ -67,13 +67,13 @@ function setAddress(saved) {
   byId("add").disabled = !saved;
   byId("requires").hidden = Boolean(saved);
 }
-async function showDisplay() {
+async function showDisplay(event) {
   const ticket = ++selection, id = select.value;
   byId("result").hidden = !id;
-  byId("install").hidden = byId("delivery").hidden = true;
-  if (!id) return;
+  if (event !== "poll") byId("install").hidden = byId("delivery").hidden = true;
+  if (!id) { previousSample = undefined; return; }
   const path = "/admin/devices/" + encodeURIComponent(id);
-  byId("state").textContent = "Checking…";
+  if (event !== "poll") byId("state").textContent = "Checking…";
   try {
     const device = await request(path);
     if (ticket !== selection) return;
@@ -85,6 +85,12 @@ async function showDisplay() {
     byId("state").textContent = device.enrolled
       ? [device.connected ? "Connected" : "Enrolled · Offline", frame ? "Confirmed frame " + frame : "Awaiting first frame confirmation"].join(" · ")
       : "Awaiting enrollment";
+    const local = value => value ? new Date(value).toLocaleString() : "never";
+    const now = performance.now();
+    const delta = previousSample?.id === id && device.bytes_sent >= previousSample.bytes
+      ? Math.round((device.bytes_sent - previousSample.bytes)*1000/Math.max(1,now - previousSample.time)) + " B/s · " : "";
+    previousSample = {id, bytes:device.bytes_sent, time:now};
+    byId("traffic").textContent = delta + device.bytes_sent + " bytes sent · Last connected " + local(device.last_connected_at) + " · Last sent " + local(device.last_sent_at);
   } catch (error) { if (ticket === selection) byId("state").textContent = error.message; }
 }
 function setKit(path) {
@@ -116,6 +122,17 @@ byId("display").onsubmit = async event => {
     status.textContent = "Display added. Save its package and setup card below.";
   } catch (error) { report(error); }
   finally { byId("add").disabled = false; }
+};
+async function poll() {
+  if (!document.hidden && select.value) await showDisplay("poll");
+  setTimeout(poll, 2000);
+}
+setTimeout(poll, 2000);
+byId("remove").onclick = async () => {
+  const id = select.value;
+  if (!id || !confirm("Delete this display and disconnect it? Reconnecting will require a new setup kit.")) return;
+  try { await request("/admin/devices/" + encodeURIComponent(id),"DELETE"); await listDisplays(); status.textContent = "Display revoked."; }
+  catch (error) { report(error); }
 };
 select.onchange = byId("check").onclick = showDisplay;
 request("/admin/endpoint").then(data => setAddress(data.address)).catch(report);

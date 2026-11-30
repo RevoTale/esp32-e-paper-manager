@@ -2,6 +2,7 @@
 #include "bootstrap.h"
 #include "net_io.h"
 #include "device_tls.h"
+#include "retry.h"
 #include "radio.h"
 #include "provision.h"
 #include "secure.h"
@@ -23,6 +24,30 @@ typedef struct {
 static network net;
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 static atomic_uint health;
+// Detail is independent of the frozen EPS2 health record.
+static atomic_uchar phase, previous_failure;
+static void step(uint8_t n) { atomic_store(&phase, n); }
+void ep_network_details(uint8_t out[4]) {
+    uint8_t data[8]; ep_network_health(data);
+    out[0] = atomic_load(&phase); out[1] = atomic_load(&previous_failure);
+    out[2] = data[3]; out[3] = ep_radio_online() ? 1 : 0;
+}
+static uint8_t failure_log[20]; // Four {stage, uptime-seconds LE} entries, newest first.
+void ep_network_log(uint8_t out[20]) {
+    taskENTER_CRITICAL(&lock);
+    memcpy(out, failure_log, sizeof failure_log);
+    taskEXIT_CRITICAL(&lock);
+}
+static void record_failure(void) {
+    uint8_t stage = atomic_load(&phase);
+    uint64_t seconds = (uint64_t)esp_timer_get_time()/1000000;
+    atomic_store(&previous_failure, stage);
+    taskENTER_CRITICAL(&lock);
+    memmove(failure_log+5, failure_log, sizeof failure_log-5);
+    failure_log[0]=stage;
+    ep_put_le(failure_log+1, seconds>UINT32_MAX ? UINT32_MAX : seconds, 4);
+    taskEXIT_CRITICAL(&lock);
+}
 static void state(unsigned value) {
     unsigned old = atomic_load(&health);
     while (!atomic_compare_exchange_weak(&health, &old, (old & ~255U) | value)) {}
@@ -122,24 +147,31 @@ static bool exchange(int fd, uint64_t connection, ep_secure *session) {
     return ep_secure_seal(session, reply.bytes, reply.size, envelope, sizeof envelope, &written) &&
         write_bytes(fd, envelope, written, esp_timer_get_time() + 5000000, connection);
 }
-static void run_connection(const char *host, const char *port, uint64_t connection) {
-    state(3);
+static int64_t run_connection(const char *host, const char *port, uint64_t connection) {
+    state(3); step(2);
     int fd = ep_net_dial(host, port, connection);
-    if (fd < 0) return;
-    ep_secure session = {0}; state(4);
-    if ((!pin || ep_tls_start(fd, host, pin, connection)) &&
-        check_bootstrap(fd, connection) && authenticate(fd, connection, &session)) {
+    if (fd < 0) { if (fd == -2) step(8); return 0; }
+    int64_t authenticated_us = 0;
+    ep_secure session = {0}; state(4); step(3);
+    bool ok = !pin || ep_tls_start(fd, host, pin, connection);
+    if (!ok && ep_tls_failure_stage()) step(ep_tls_failure_stage());
+    if (ok) { step(4); ok = check_bootstrap(fd, connection); }
+    if (ok) { step(5); ok = authenticate(fd, connection, &session); }
+    if (ok) { step(6);
         state(5);
+        int64_t started = esp_timer_get_time();
         while (exchange(fd, connection, &session)) {}
+        authenticated_us = esp_timer_get_time() - started;
     }
     ep_secure_free(&session);
     if (pin) ep_tls_close();
     close(fd);
     ep_channel_close(net.channel, connection);
+    return authenticated_us;
 }
 static void run(void *context) {
     (void)context;
-    if (!ep_radio_open(net.config)) { state(7); vTaskDelete(NULL); return; }
+    if (!ep_radio_open(net.config)) { step(11); record_failure(); failed(); state(7); vTaskDelete(NULL); return; }
     char host[256] = {0}, port[6] = {0};
     size_t length = (size_t)net.config[20] * 256 + net.config[21];
     memcpy(host, net.config + 78, length - 6);
@@ -157,19 +189,19 @@ static void run(void *context) {
     unsigned retries = 0;
     for (;;) {
         if (blocked()) { state(0); vTaskDelay(pdMS_TO_TICKS(100)); continue; }
-        state(1);
+        state(1); step(1);
+        int64_t authenticated_us = 0;
         if (ep_radio_join()) {
             if (net.next == UINT64_MAX) { state(7); vTaskDelete(NULL); return; }
             uint64_t connection = ++net.next; // consumed before any challenge bytes
-            int64_t started = esp_timer_get_time();
             if (!publish(connection)) continue;
-            run_connection(host, port, connection);
-            if (esp_timer_get_time() - started > 60000000) retries = 0;
+            authenticated_us = run_connection(host, port, connection);
         }
         if (blocked()) continue; // expected USB cancellation is not a failure
-        failed();
-        unsigned delay_ms = 1000U << (retries < 6 ? retries++ : 6);
-        int64_t until = esp_timer_get_time() + (int64_t)(delay_ms + esp_random() % 501) * 1000;
+        record_failure();
+        step(7); failed();
+        unsigned delay_ms = ep_retry_delay(&retries, authenticated_us, esp_random());
+        int64_t until = esp_timer_get_time() + (int64_t)delay_ms * 1000;
         while (!blocked() && esp_timer_get_time() < until) vTaskDelay(pdMS_TO_TICKS(100));
     }
 }
