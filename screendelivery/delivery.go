@@ -39,6 +39,11 @@ type RegionPolicySender interface {
 	ConfigurePartial(refreshpolicy.Policy) error
 }
 
+// Deferred means the receiver refused admission before any pixels were written.
+type Deferred struct{ Delay time.Duration }
+
+func (d Deferred) Error() string { return "display deferred frame admission for " + d.Delay.String() }
+
 // Outcome resolves only a previously ambiguous Send in the same caller.
 type Outcome uint8
 

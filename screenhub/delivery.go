@@ -139,11 +139,40 @@ func (h *Hub) send(ctx context.Context, options refreshpolicy.Options, transmit 
 		}
 		return nil
 	}
+	return h.sendFailure(err)
+}
+
+func (h *Hub) sendFailure(err error) error {
+	if delay, ok := admissionDelay(err); ok {
+		result, queryErr := h.client.Reconcile()
+		if queryErr == nil && !result.Confirmed {
+			return screendelivery.Deferred{Delay: delay}
+		}
+		err = queryErr
+		if err == nil {
+			err = screenwire.ErrRecord
+		}
+	}
 	h.disconnect()
 	if transient(err) {
 		return errors.Join(screendelivery.ErrTransportLost, err)
 	}
 	return translate(err)
+}
+
+func admissionDelay(err error) (time.Duration, bool) {
+	var remote screenclient.RemoteError
+	if !errors.As(err, &remote) {
+		return 0, false
+	}
+	s := remote.Status
+	switch s.Operation {
+	case screenwire.Begin, screenwire.BeginRefresh, screenwire.BeginRegion:
+		if s.Code == screenwire.CodeCooldown || (s.Operation == screenwire.BeginRegion && s.Code == screenwire.CodeConflict) {
+			return time.Duration(s.CooldownMS) * time.Millisecond, true
+		}
+	}
+	return 0, false
 }
 
 func (h *Hub) sendFrame(frame display.Frame, options refreshpolicy.Options) error {

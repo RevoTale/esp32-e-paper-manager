@@ -145,6 +145,16 @@ func (r *screenRecovery) send(ctx context.Context) error {
 	} else {
 		err = r.pump.sender.Send(ctx, r.pending.Frame)
 	}
+	return r.afterSend(ctx, err)
+}
+
+func (r *screenRecovery) afterSend(ctx context.Context, err error) error {
+	var deferred screendelivery.Deferred
+	if errors.As(err, &deferred) {
+		r.uncertain()
+		r.postpone(deferred.Delay)
+		return r.reconcile(screendelivery.PendingUnconfirmed)
+	}
 	if r.transport != nil && errors.Is(err, screendelivery.ErrTransportLost) {
 		r.uncertain()
 		return r.ready(ctx)
