@@ -10,14 +10,22 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/RevoTale/esp32-e-paper-manager/internal/bootstrap"
 	"github.com/RevoTale/esp32-e-paper-manager/internal/flashpackage"
 )
 
 // Flash only the fixed ESP32 release segments. Esptool handles USB bootloader
 // entry and integrity verification. It never receives credentials as arguments.
 func flash(args []string, out io.Writer, invoke func([]string, io.Writer) error) error {
+	return install(args, out, invoke, nil, checkInstalledBinding)
+}
+
+type bindingCheck func(string, bootstrap.Record, func(string) error) error
+
+func install(args []string, out io.Writer, invoke func([]string, io.Writer) error, confirm func(string) error, check bindingCheck) error {
 	fs := flag.NewFlagSet("flash", flag.ContinueOnError)
 	port := fs.String("port", "", "local serial device")
+	replace := fs.Bool("replace-binding", false, "accept replacing a mismatched saved display binding")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -32,6 +40,20 @@ func flash(args []string, out io.Writer, invoke func([]string, io.Writer) error)
 	if err != nil {
 		return err
 	}
+	target, err := bootstrap.Parse(segments[len(segments)-1].Data)
+	if err != nil {
+		return err
+	}
+	if err = writeSegments(selected, segments, out, invoke); err != nil {
+		return err
+	}
+	if *replace {
+		confirm = func(string) error { return nil }
+	}
+	return check(selected, target, confirm)
+}
+
+func writeSegments(selected string, segments []flashpackage.Segment, out io.Writer, invoke func([]string, io.Writer) error) error {
 	dir, err := os.MkdirTemp("", "epaper-usb-*")
 	if err != nil {
 		return err

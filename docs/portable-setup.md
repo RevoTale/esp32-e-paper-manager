@@ -15,6 +15,7 @@ Driver Board Rev3 with the monochrome 800×480 V2 panel.
    enrollment expires after 24 hours. Both the ZIP and the card contain the password for the display's setup
    network. Keep them private even after enrollment. Save the card for future moves.
 4. Choose your OS in the admin page. Extract the personalized ZIP, connect USB and open a terminal in that folder. Run `./epaperctl setup` or, on Windows, `.\epaperctl.exe setup`. The setup command uses the bundled esptool. Select the port and confirm before writing.
+   After writing the firmware, the installer inspects the saved profile over USB. This works even when the previous firmware had no inspection command. A matching profile is preserved. If the kit belongs to another display identity, confirm replacement to clear the old key and Wi-Fi. For the same display ID with a changed address or TLS pin, confirm the endpoint update to keep its device key. Declining leaves the saved profile intact; the firmware has already been written. A fresh identity needs a valid enrollment on the target manager.
 5. Enter your Wi-Fi details at the hidden password prompt. Wait for Wi-Fi and authenticated manager status. To change Wi-Fi, run setup again and choose option 2. Alternatively, hold S1/BOOT briefly within three seconds of normal startup and use the private QR card to configure Wi-Fi over the local setup network.
 6. Submit trusted HTML using the [producer API](screen-api.md). Its loopback
    HTTPS endpoint is `https://127.0.0.1:8443` inside the manager's network
@@ -29,7 +30,10 @@ Driver Board Rev3 with the monochrome 800×480 V2 panel.
 If the display connects before its first dashboard appears, check **Confirmed frame**.
 The receiver can draw its own status just before the first HTML frame is due.
 When it reports a refresh cooldown, the manager keeps the connection, queries
-the refused transaction, waits for the panel and delivers the latest scene.
+the refused transaction and waits for the reported remaining time before
+delivering the latest scene. For example, a 12-second receiver cooldown under
+a 180-second policy permits a retry after 12 seconds once other guards have
+expired. An unknown result or a missing interval retains the normal guard.
 You can leave the display powered throughout.
 
 ## CLI equivalents
@@ -91,3 +95,5 @@ to enroll the hardware again.
 USB diagnostics also show the four most recent connection failures with seconds
 since boot. A pin mismatch means the listener presented a different certificate
 from the one in the kit. Check the endpoint and the manager's persisted volume.
+
+For unattended installation, `epaperctl flash -port PORT PACKAGE` reports a conflicting binding and stops. Pass `-replace-binding` only if you intend to accept that change. The installer never clears the boot epoch sectors. If USB verification fails, reconnect and inspect before retrying. The Wi-Fi-only option keeps the current binding.

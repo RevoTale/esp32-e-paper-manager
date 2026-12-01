@@ -43,7 +43,7 @@ func TestReadinessDoesNotReconcileUnsentCycle(t *testing.T) {
 	if r.remaining() != time.Minute {
 		t.Fatal("readiness floor lost", r.remaining())
 	}
-	if err := r.reconcile(screendelivery.PendingConfirmed); !errors.Is(err, ErrConflict) {
+	if err := r.reconcile(screendelivery.PendingConfirmed, time.Second); !errors.Is(err, ErrConflict) {
 		t.Fatal(err)
 	}
 	if err := r.resolve(false); err != nil || s.Status().Confirmed != 1 || !s.Status().RefreshTrusted {

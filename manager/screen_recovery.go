@@ -91,7 +91,7 @@ func (r *screenRecovery) ready(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err = r.reconcile(state.Pending); err != nil {
+		if err = r.reconcile(state.Pending, r.pump.interval); err != nil {
 			return err
 		}
 		r.postponeReadiness(state)
@@ -99,7 +99,7 @@ func (r *screenRecovery) ready(ctx context.Context) error {
 	}
 }
 
-func (r *screenRecovery) reconcile(outcome screendelivery.Outcome) error {
+func (r *screenRecovery) reconcile(outcome screendelivery.Outcome, delay time.Duration) error {
 	if outcome > screendelivery.PendingUnconfirmed {
 		return ErrConflict
 	}
@@ -113,7 +113,7 @@ func (r *screenRecovery) reconcile(outcome screendelivery.Outcome) error {
 	if err := r.resolve(confirmed); err != nil {
 		return err
 	}
-	r.postpone(r.pump.interval)
+	r.postpone(delay)
 	if !confirmed {
 		return r.pump.screen.forceLatest()
 	}
@@ -152,8 +152,13 @@ func (r *screenRecovery) afterSend(ctx context.Context, err error) error {
 	var deferred screendelivery.Deferred
 	if errors.As(err, &deferred) {
 		r.uncertain()
-		r.postpone(deferred.Delay)
-		return r.reconcile(screendelivery.PendingUnconfirmed)
+		// A reconciled Begin refusal started no physical refresh. Use the
+		// receiver's remaining interval, falling back when it supplied none.
+		delay := deferred.Delay
+		if delay <= 0 {
+			delay = r.pump.interval
+		}
+		return r.reconcile(screendelivery.PendingUnconfirmed, delay)
 	}
 	if r.transport != nil && errors.Is(err, screendelivery.ErrTransportLost) {
 		r.uncertain()

@@ -83,33 +83,45 @@ func TestRecoveryUnconfirmedRendersFreshLatestWithoutNewAuthorRevision(t *testin
 }
 
 func TestReceiverDeferralWaitsAndConfirmsLatestWithoutReconnect(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	sender := &recoveringSender{ready: func(context.Context) (screendelivery.Readiness, error) {
-		return screendelivery.Readiness{}, nil
-	}}
-	p, s, clock := recoveryPump(t, sender)
-	submitCycle(t, s, clock, "first")
-	var first time.Duration
-	sends := 0
-	sender.send = func(context.Context, display.Frame) error {
-		sends++
-		if sends == 1 {
-			first = clock.tick
-			submitCycle(t, s, clock, "newest")
-			return screendelivery.Deferred{Delay: 15 * time.Second}
-		}
-		if clock.tick-first < 15*time.Second {
-			t.Fatal("receiver deadline ignored")
-		}
-		cancel()
-		return nil
-	}
-	if err := p.Run(ctx); !errors.Is(err, context.Canceled) {
-		t.Fatal(err)
-	}
-	if sends != 2 || s.Status().Confirmed != 2 || !s.Status().RefreshTrusted {
-		t.Fatal(sends, s.Status())
+	for _, delay := range []time.Duration{0, 12 * time.Second, 185 * time.Second} {
+		t.Run(delay.String(), func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			sender := &recoveringSender{ready: func(context.Context) (screendelivery.Readiness, error) {
+				return screendelivery.Readiness{}, nil
+			}}
+			p, s, clock := recoveryPump(t, sender)
+			p.interval = 180 * time.Second
+			submitCycle(t, s, clock, "first")
+			var first time.Duration
+			sends := 0
+			sender.send = func(context.Context, display.Frame) error {
+				sends++
+				if sends == 1 {
+					first = clock.tick
+					if first != p.interval {
+						t.Fatal("startup guard changed", first)
+					}
+					submitCycle(t, s, clock, "newest")
+					return screendelivery.Deferred{Delay: delay}
+				}
+				want := delay
+				if want == 0 {
+					want = p.interval
+				}
+				if clock.tick-first != want {
+					t.Fatal("receiver retry delay", clock.tick-first, "want", want)
+				}
+				cancel()
+				return nil
+			}
+			if err := p.Run(ctx); !errors.Is(err, context.Canceled) {
+				t.Fatal(err)
+			}
+			if sends != 2 || s.Status().Confirmed != 2 || !s.Status().RefreshTrusted {
+				t.Fatal(sends, s.Status())
+			}
+		})
 	}
 }
 
