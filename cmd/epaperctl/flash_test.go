@@ -30,7 +30,7 @@ func sampleArchive(t *testing.T) string {
 func TestFlashUsesFixedSegmentsAndRemovesPrivateCopy(t *testing.T) {
 	args := []string{"-port", "/dev/ttyUSB0", sampleArchive(t)}
 	var temp string
-	err := flash(args, io.Discard, func(args []string, _ io.Writer) error {
+	err := install(args, io.Discard, func(args []string, _ io.Writer) error {
 		offsets := []string{"0x1000", "0x8000", "0x10000", "0x3f0000"}
 		if len(args) != 13 || args[4] != "write-flash" {
 			t.Fatal(args)
@@ -46,6 +46,11 @@ func TestFlashUsesFixedSegmentsAndRemovesPrivateCopy(t *testing.T) {
 				t.Fatal("segment not private")
 			}
 			temp = filepath.Dir(path)
+		}
+		return nil
+	}, nil, func(port string, b bootstrap.Record, _ func(string) error) error {
+		if port != "/dev/ttyUSB0" || b.ID[0] != 1 {
+			t.Fatal("wrong binding check")
 		}
 		return nil
 	})

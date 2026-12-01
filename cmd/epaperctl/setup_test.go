@@ -23,7 +23,7 @@ func TestTerminalSetup(t *testing.T) {
 		{"", "", true}, {"1\n", "", true}, {"1\n1\n", "", true}, {"2\n1\n", "", true},
 	} {
 		var calls []string
-		a := setupActions{func() ([]string, error) { return []string{"invalid", "COM4"}, nil }, func(p string) error { calls = append(calls, "flash"); return nil }, func(p, s string) error {
+		a := setupActions{func() ([]string, error) { return []string{"invalid", "COM4"}, nil }, func(p string, _ func(string) error) error { calls = append(calls, "flash"); return nil }, func(p, s string) error {
 			if p != "COM4" || s != "Home WiFi" {
 				t.Fatal(p, s)
 			}
@@ -50,7 +50,7 @@ func TestTerminalFailures(t *testing.T) {
 				return nil, nil
 			}
 			return []string{"COM1"}, check("list")
-		}, func(string) error { return check("flash") }, func(string, string) error { return check("wifi") }, func(string) error { return check("check") }}
+		}, func(string, func(string) error) error { return check("flash") }, func(string, string) error { return check("wifi") }, func(string) error { return check("check") }}
 		out := io.Writer(io.Discard)
 		if n, ok := map[string]int{"menu": 0, "ports": 1, "prompt": 2, "written": 4}[stage]; ok {
 			out = &brokenMenu{remaining: n}
@@ -119,7 +119,7 @@ func TestSetupEntrypointAndBundledTools(t *testing.T) {
 	base := filepath.Dir(sampleArchive(t))
 	for _, platform := range []string{"windows", "linux"} {
 		a := kitActions(base, platform, os.Stdin, io.Discard)
-		if err := a.flash("COM3"); !errors.Is(err, os.ErrNotExist) {
+		if err := a.flash("COM3", nil); !errors.Is(err, os.ErrNotExist) {
 			t.Fatal(err)
 		}
 		if err := a.wifi("COM3", "local"); err == nil {

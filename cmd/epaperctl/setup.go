@@ -11,12 +11,14 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/RevoTale/esp32-e-paper-manager/internal/bootstrap"
+	"github.com/RevoTale/esp32-e-paper-manager/provision"
 	"go.bug.st/serial"
 )
 
 type setupActions struct {
 	ports func() ([]string, error)
-	flash func(string) error
+	flash func(string, func(string) error) error
 	wifi  func(string, string) error
 	check func(string) error
 }
@@ -34,15 +36,39 @@ func kitActions(base, platform string, input *os.File, out io.Writer) setupActio
 	if platform == "windows" {
 		tool += ".exe"
 	}
+	return configuredActions(filepath.Join(base, "display.zip"), input, out, func(args []string, w io.Writer) error { return runTool(tool, args, w) }, serial.Open)
+}
+
+func configuredActions(pkg string, input *os.File, out io.Writer, invoke func([]string, io.Writer) error, open openSerial) setupActions {
+	var installed *bootstrap.Record
+	check := func(port string, target bootstrap.Record, confirm func(string) error) error {
+		if err := reconcileBinding(target, confirm, func() (bindingSession, provision.Response, error) { return inspectBooted(port, open) }); err != nil {
+			return err
+		}
+		installed = &target
+		return nil
+	}
 	return setupActions{
 		ports: serial.GetPortsList,
-		flash: func(port string) error {
-			return flash([]string{"-port", port, filepath.Join(base, "display.zip")}, out, func(args []string, w io.Writer) error { return runTool(tool, args, w) })
+		flash: func(port string, confirm func(string) error) error {
+			return install([]string{"-port", port, pkg}, out, invoke, confirm, check)
 		},
 		wifi: func(port, ssid string) error {
 			return wifi([]string{"-port", port, "-ssid", ssid}, input, out, serial.Open)
 		},
-		check: func(port string) error { return waitForManager(port, out, serial.Open) },
+		check: func(port string) error {
+			if installed != nil {
+				s, p, err := inspectBooted(port, open)
+				if err != nil {
+					return err
+				}
+				s.close()
+				if err = verifyConfigured(p, *installed); err != nil {
+					return err
+				}
+			}
+			return waitForManager(port, out, open)
+		},
 	}
 }
 
@@ -114,7 +140,7 @@ func setup(input io.Reader, out io.Writer, a setupActions) error {
 	}
 	return a.check(port)
 }
-func (c console) confirmFlash(port string, flash func(string) error) error {
+func (c console) confirmFlash(port string, flash func(string, func(string) error) error) error {
 	s, err := c.ask("Write firmware to " + port + "? [y/N] ")
 	if err != nil {
 		return err
@@ -122,9 +148,20 @@ func (c console) confirmFlash(port string, flash func(string) error) error {
 	if !strings.EqualFold(s, "y") {
 		return errors.New("flash cancelled")
 	}
-	if err = flash(port); err != nil {
+	if err = flash(port, c.confirmBinding); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintln(c.output, "Firmware written.")
 	return err
+}
+
+func (c console) confirmBinding(reason string) error {
+	s, err := c.ask(reason + " Apply this change? [y/N] ")
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(s, "y") {
+		return errors.New("binding change cancelled; previous profile preserved")
+	}
+	return nil
 }

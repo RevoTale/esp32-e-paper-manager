@@ -7,7 +7,7 @@ Show a task list or HTML dashboard on a Waveshare ESP32 Rev3 with the black-and-
 1. Start the [Compose service](compose.yaml) with a private `EPAPER_ADMIN_PASSWORD`. Open the admin page, sign in as `admin`, and enter the address the screen can reach.
 2. Add your display. Choose your computer's platform and download **one private setup ZIP**. Extract it and connect the ESP32 with a USB data cable.
 3. Open a terminal in the extracted folder. Run **`./epaperctl setup`** on macOS or Linux, or **`.\epaperctl.exe setup`** in Windows PowerShell. The official Espressif flasher is included.
-4. Choose **1**, pick the port for your ESP32 and confirm. When the firmware is written, enter the Wi-Fi name and password. The password stays local and is sent to the board over USB.
+4. Choose **1**, pick the port for your ESP32 and confirm. If the kit and the saved binding differ, review the displayed identities and confirm the switch. Then enter the Wi-Fi name and password. The password stays local and is sent to the board over USB.
 5. Wait for **Authenticated manager connection confirmed**. The web admin shows the confirmed frame number once your first dashboard arrives.
 
 **Moving the screen?** Connect USB, run the same command and choose **2**. This changes only Wi-Fi. Keep the ZIP private and enroll within 24 hours. For phone setup, save the optional setup card in the admin page.
