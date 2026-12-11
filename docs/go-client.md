@@ -7,7 +7,7 @@ go get github.com/RevoTale/esp32-e-paper-manager@v0.1.0
 ```
 
 Choose the actual version from GitHub Releases. There is no separate client
-repository/version. The module currently requires Go 1.26.
+repository/version. The module requires Go 1.27 and selects Go 1.27.5.
 
 - screenclient: EPS2 binding, capabilities, full/partial transfers and recovery.
 - securetransport: encrypted authenticated Wi-Fi using the USB-provisioned key.

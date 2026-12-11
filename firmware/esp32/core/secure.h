@@ -1,9 +1,9 @@
 #pragma once
 #include "bytes.h"
-#include "mbedtls/gcm.h"
+#include "psa/crypto.h"
 
 typedef struct {
-    mbedtls_gcm_context send, receive;
+    mbedtls_svc_key_id_t send, receive;
     uint64_t send_sequence, receive_sequence;
     bool ready;
 } ep_secure;

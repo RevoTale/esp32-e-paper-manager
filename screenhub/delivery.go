@@ -28,17 +28,15 @@ func (h *Hub) WaitReady(ctx context.Context) (screendelivery.Readiness, error) {
 		if err != nil {
 			return screendelivery.Readiness{}, err
 		}
-		if p != nil {
-			ready, err := h.connect(ctx, p)
+		if p != nil || h.current != nil {
+			state, err := h.readyPeer(ctx, p)
 			if err == nil {
-				return ready, nil
+				return state, nil
 			}
-			if !transient(err) {
+			if !h.rejectedProfile(err) && !transient(err) {
 				return screendelivery.Readiness{}, translate(err)
 			}
-		}
-		if h.current != nil {
-			return h.cadence.Ready(h.floor), nil
+			continue
 		}
 		if err := h.wait(ctx); err != nil {
 			return screendelivery.Readiness{}, err
@@ -46,6 +44,15 @@ func (h *Hub) WaitReady(ctx context.Context) (screendelivery.Readiness, error) {
 	}
 }
 
+func (h *Hub) readyPeer(ctx context.Context, p *peer) (screendelivery.Readiness, error) {
+	if p != nil {
+		return h.connect(ctx, p)
+	}
+	if err := h.probe(ctx); err != nil {
+		return screendelivery.Readiness{}, err
+	}
+	return h.cadence.Ready(h.floor), nil
+}
 func (h *Hub) wait(ctx context.Context) error {
 	select {
 	case <-ctx.Done():
@@ -72,13 +79,13 @@ func (h *Hub) connect(ctx context.Context, p *peer) (screendelivery.Readiness, e
 		h.disconnect()
 		return screendelivery.Readiness{}, err
 	}
-	if !h.matches(caps) {
-		h.disconnect()
-		return screendelivery.Readiness{}, ErrProfile
-	}
-	if !h.cadence.Supports(caps) {
+	if !h.supportsProfile(caps) {
 		h.disconnect()
 		return screendelivery.Readiness{}, screenclient.ErrUnsupportedRefresh
+	}
+	if err = h.acceptProfile(caps); err != nil {
+		h.disconnect()
+		return screendelivery.Readiness{}, err
 	}
 	h.mu.Lock()
 	if !h.closed {
@@ -86,12 +93,11 @@ func (h *Hub) connect(ctx context.Context, p *peer) (screendelivery.Readiness, e
 	}
 	h.mu.Unlock()
 	h.caps = caps
-	if h.floor.IsZero() {
-		h.cooldown()
-	}
+	h.initialCooldown()
+	h.armHeartbeat()
 	ready := h.cadence.Ready(h.floor)
 	if !h.client.Pending() {
-		return ready, nil
+		return ready, h.checkBaseline()
 	}
 	result, err := h.client.Reconcile()
 	if err != nil {
@@ -143,10 +149,11 @@ func (h *Hub) send(ctx context.Context, options refreshpolicy.Options, transmit 
 }
 
 func (h *Hub) sendFailure(err error) error {
-	if delay, ok := admissionDelay(err); ok {
-		result, queryErr := h.client.Reconcile()
+	if deferred, ok := admissionDeferred(err); ok {
+		result, queryErr := h.reconcileAdmission(deferred.Unstarted)
 		if queryErr == nil && !result.Confirmed {
-			return screendelivery.Deferred{Delay: delay}
+			deferred.Unstarted = result.Unstarted
+			return deferred
 		}
 		err = queryErr
 		if err == nil {
@@ -160,19 +167,26 @@ func (h *Hub) sendFailure(err error) error {
 	return translate(err)
 }
 
-func admissionDelay(err error) (time.Duration, bool) {
+func (h *Hub) reconcileAdmission(cooldown bool) (screenclient.Reconciliation, error) {
+	if cooldown {
+		return h.client.ReconcileCooldown()
+	}
+	return h.client.Reconcile()
+}
+
+func admissionDeferred(err error) (screendelivery.Deferred, bool) {
 	var remote screenclient.RemoteError
 	if !errors.As(err, &remote) {
-		return 0, false
+		return screendelivery.Deferred{}, false
 	}
 	s := remote.Status
 	switch s.Operation {
 	case screenwire.Begin, screenwire.BeginRefresh, screenwire.BeginRegion:
 		if s.Code == screenwire.CodeCooldown || (s.Operation == screenwire.BeginRegion && s.Code == screenwire.CodeConflict) {
-			return time.Duration(s.CooldownMS) * time.Millisecond, true
+			return screendelivery.Deferred{Delay: time.Duration(s.CooldownMS) * time.Millisecond, Unstarted: s.Code == screenwire.CodeCooldown}, true
 		}
 	}
-	return 0, false
+	return screendelivery.Deferred{}, false
 }
 
 func (h *Hub) sendFrame(frame display.Frame, options refreshpolicy.Options) error {

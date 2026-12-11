@@ -21,11 +21,12 @@ test -s "$stage/partition-table.bin"
 test "$(stat -c %s "$stage/partition-table.bin")" -le 4096
 cp docs/firmware-release.md "$stage/README.md"
 cp LICENSE "$stage/LICENSE"
+cp firmware/esp32/WAVESHARE-NOTICE "$stage/WAVESHARE-NOTICE"
 printf '%s\n' "$RELEASE_COMMIT" > "$stage/COMMIT"
 # Public build inputs only: never package credential sectors, ELF, sdkconfig,
 # a padded flash image, enrollment files, or a private build directory.
-(cd "$stage" && sha256sum bootloader.bin partition-table.bin firmware.bin README.md LICENSE COMMIT > SHA256SUMS)
+(cd "$stage" && sha256sum bootloader.bin partition-table.bin firmware.bin README.md LICENSE WAVESHARE-NOTICE COMMIT > SHA256SUMS)
 tar -C "$stage" -czf "$output_dir/epaper-esp32-7in5-v2.tar.gz" \
-  bootloader.bin partition-table.bin firmware.bin README.md LICENSE COMMIT SHA256SUMS
+  bootloader.bin partition-table.bin firmware.bin README.md LICENSE WAVESHARE-NOTICE COMMIT SHA256SUMS
 cp "$stage/COMMIT" "$output_dir/COMMIT"
 (cd "$output_dir" && sha256sum epaper-esp32-7in5-v2.tar.gz COMMIT > SHA256SUMS)

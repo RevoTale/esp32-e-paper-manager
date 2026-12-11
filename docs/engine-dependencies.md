@@ -99,3 +99,24 @@ Bounded fuzz run: PackBits 3,985,202 executions/15 seconds; HTML renderer
 discovery evidence, not a proof that all inputs terminate or render correctly.
 Reproduce with `go test ./engine -run '^$' -bench BenchmarkDashboard
 -benchtime=5x -benchmem`, and the package `FuzzRenderer`/`FuzzCodec` targets.
+
+## Go 1.27 and build tools, 2026-12-11
+
+The manager, development tools and interoperability modules use Go 1.27 with
+the Go 1.27.5 toolchain. Go 1.27 can encode the same PNG pixels into a different
+byte sequence. The large PNG test fixtures select explicit compression so they
+reach the asset limit rather than the HTML byte limit. [Go 1.27 release notes](https://go.dev/doc/go1.27#compress/flate)
+
+The ESP32 build uses ESP-IDF 6.1.1 and its pinned TLS/PSA implementation.
+The portable kits include esptool 5.7.0. TinyGo 0.45.0 checks the portable
+Go packages for Pico compatibility. Native C verification uses clang-tidy
+23.1.7 and the existing 60-line function check. The Docker build and CI share
+the checksum-pinned LLVM installer. [ESP-IDF](https://github.com/espressif/esp-idf/releases/tag/v6.1.1),
+[esptool](https://github.com/espressif/esptool/releases/tag/v5.7.0),
+[TinyGo](https://github.com/tinygo-org/tinygo/releases/tag/v0.45.0),
+[LLVM](https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7).
+
+Actionlint v1.7.12 builds with its upstream YAML v4.0.0-rc.3 requirement.
+YAML v4.0.0 changes the parsing error API used by that release and fails to
+compile with it. Recheck the dependency when actionlint releases support for
+the stable API. [Actionlint v1.7.12 module manifest](https://github.com/rhysd/actionlint/blob/v1.7.12/go.mod)

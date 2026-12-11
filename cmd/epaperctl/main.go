@@ -99,18 +99,24 @@ func outputOperation(words []string, op operation) (operation, error) {
 }
 
 func run(args []string, getenv func(string) string, out io.Writer) error {
-	if len(args) > 0 && args[0] == "diagnose" {
+	if len(args) == 0 {
+		return runRemote(args, getenv, out)
+	}
+	switch args[0] {
+	case "panel":
+		return panelCommand(args[1:], out, serial.Open)
+	case "diagnose":
 		return diagnose(args[1:], out, serial.Open)
-	}
-	if len(args) == 1 && args[0] == "setup" {
-		return terminalSetup(out)
-	}
-	if len(args) > 0 && args[0] == "wifi" {
+	case "setup":
+		if len(args) == 1 {
+			return terminalSetup(out)
+		}
+	case "wifi":
 		return wifi(args[1:], os.Stdin, out, serial.Open)
-	}
-	if len(args) > 0 && args[0] == "flash" {
+	case "flash":
 		return flash(args[1:], out, esptool)
 	}
+
 	return runRemote(args, getenv, out)
 }
 func runRemote(args []string, getenv func(string) string, out io.Writer) error {

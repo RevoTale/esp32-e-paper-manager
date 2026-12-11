@@ -1,4 +1,8 @@
-# Native engine candidate: operator handoff
+# Historical Pico 2 W native engine candidate
+
+This record describes the original Pico experiment and its toolchains. For
+the current ESP32 Rev3 checkout, follow the [firmware guide](firmware-release.md)
+and the [release workflow](releasing.md).
 
 One Go manager, one generic TinyGo Pico 2 W firmware. HTML stays on the host:
 HTML5 → typed inline CSS → viewport layout → Canvas CPU paint → 1-bit frame →
@@ -55,7 +59,7 @@ opening USB still has normal priority effects. The
 [wire contract](eps2-wire.md#additive-panel-trace-2026-09-07) explains state and
 counter limits. This is observability, not a demonstrated physical repair.
 
-## Build and package
+## Original experiment's build and package
 
 Packaging gap: `scripts/native-release.sh` still requires historical TinyGo 0.41.1;
 it currently rejects the accepted 0.42.0 environment. The command below documents
@@ -137,9 +141,9 @@ that exact `If-Match`, bearer authorization and `Content-Type: text/html`.
 rendered and delivery evidence. See [author API](engine-authoring-api.md).
 `202` means accepted for processing, not refreshed. Tokens stay in HTTPS.
 
-Identical final pixels suppress delivery unless maintenance is due. Full
-maintenance defaults to ten minutes (`-maintenance-interval 10m`), independent
-of author changes but still subject to the device floor. `-debounce-interval`
+Identical final pixels suppress author-triggered deliveries in every refresh mode.
+Periodic full refresh is off by default. An explicit positive
+`-maintenance-interval` enables it, subject to the device floor. `-debounce-interval`
 and `-max-wait` are optional; zero leaves each disabled. Related edits are one
 atomic scene. The manager stores current scenes in RAM; after a manager restart,
 resubmit the authoritative HTML rather than trusting the retained panel image.

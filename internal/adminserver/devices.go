@@ -20,6 +20,7 @@ type devices struct {
 	firmwareDir string
 	live        DisplayStatus
 	stats       func([16]byte) LinkStats
+	openKit     openKitFunc
 }
 
 func (d devices) routes(m *http.ServeMux) {

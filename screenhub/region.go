@@ -20,7 +20,7 @@ func (h *Hub) ConfigurePartial(policy refreshpolicy.Policy) error {
 }
 
 func (h *Hub) SendRegion(ctx context.Context, plan screendelivery.RegionPlan, options refreshpolicy.Options) error {
-	if h.cadence.PartialPolicy.Normal == 0 {
+	if h.cadence.PartialPolicy.Normal == 0 || (h.config.AcceptProfile != nil && !h.dynamicPartial) {
 		return screenclient.ErrUnsupportedRefresh
 	}
 	return h.send(ctx, options, func() error {

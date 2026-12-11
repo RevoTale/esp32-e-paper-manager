@@ -25,3 +25,22 @@ func (c *Client) Probe() error {
 	}
 	return nil
 }
+
+// CooldownMS is the remaining physical interval reported in the last successful Hello.
+func (c *Client) CooldownMS() uint32 { return c.cooldownMS }
+
+// VerifyBaseline queries the last confirmed transaction after reconnect without
+// restaging pixels. A lost or overwritten physical baseline needs a fresh scene.
+func (c *Client) VerifyBaseline() error {
+	if c.Baseline() == ([32]byte{}) {
+		return ErrPending
+	}
+	current, err := c.previousImageCurrent()
+	if err != nil {
+		return err
+	}
+	if !current {
+		return ErrResync
+	}
+	return nil
+}

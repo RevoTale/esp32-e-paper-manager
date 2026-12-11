@@ -3,13 +3,16 @@
 #include "esp_system.h"
 
 // RTC retention survives software/watchdog reset, not removal of board power.
-// https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-guides/memory-types.html
+// https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32/api-guides/memory-types.html
 static RTC_NOINIT_ATTR uint32_t rail_cookie[2];
 enum { COOKIE = 0x45505246 };
 static ep_sink target;
 static ep_region_sink region_target;
 bool ep_display_recovery_required(void) {
     if (esp_reset_reason() == ESP_RST_POWERON) { rail_cookie[0] = rail_cookie[1] = 0; return false; }
+    return ep_display_guard_active();
+}
+bool ep_display_guard_active(void) {
     return rail_cookie[0] == COOKIE || rail_cookie[1] == (uint32_t)~COOKIE;
 }
 static int begin(void *context) {

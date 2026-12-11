@@ -88,7 +88,11 @@ func (p *paragraph) typeset(runs []inlineRun) *canvas.Text {
 
 func graphemeEnds(text string) []int {
 	var segment segmenter.Segmenter
-	segment.InitWithString(text)
+	if err := segment.InitWithString(text); err != nil {
+		// Documents are validated as UTF-8. Treat malformed text from an
+		// internal caller as indivisible to avoid slicing it mid-sequence.
+		return []int{0, len(text)}
+	}
 	iterator, offset := segment.GraphemeIterator(), 0
 	ends := []int{0}
 	for iterator.Next() {

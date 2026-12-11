@@ -55,7 +55,7 @@ func (s *Screen) pendingOptions() refreshpolicy.Options {
 		return refreshpolicy.Options{Mode: refreshpolicy.Full}
 	}
 	options := s.options
-	if s.cycles == nil || s.cycles.partialOptions == nil || s.baseline == nil ||
+	if s.cycles == nil || !s.allowsPartial() || s.baseline == nil ||
 		!s.state.RefreshTrusted || s.cycles.partials >= s.cycles.partialOptions.MaxConsecutive {
 		options.Mode = refreshpolicy.Full
 	}

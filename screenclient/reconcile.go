@@ -8,6 +8,7 @@ import (
 
 type Reconciliation struct {
 	Confirmed bool
+	Unstarted bool
 	Status    screenwire.Status
 }
 
@@ -15,29 +16,44 @@ type Reconciliation struct {
 // false requires baseline invalidation and a new complete Send at a new ID.
 // Receiving/Ready staging is explicitly aborted before releasing the identity.
 func (c *Client) Reconcile() (Reconciliation, error) {
+	return c.reconcilePending(false)
+}
+
+// ReconcileCooldown is for a matching Begin cooldown reply on the same bound
+// connection. Both the unstarted attempt and any old pixels must be proved.
+func (c *Client) ReconcileCooldown() (Reconciliation, error) {
+	return c.reconcilePending(true)
+}
+
+func (c *Client) reconcilePending(cooldown bool) (Reconciliation, error) {
 	if !c.bound {
 		return Reconciliation{}, ErrConnection
 	}
 	if !c.Pending() {
 		return Reconciliation{}, ErrPending
 	}
-	r, err := c.exchange(screenwire.Record{Kind: screenwire.Query, Epoch: c.lease.Generation, ID: c.pending.ID, Payload: c.pending.Digest[:]})
+	s, err := c.query(c.pending.ID, c.pending.Digest)
 	if err != nil {
-		return Reconciliation{}, err
-	}
-	s := r.Status
-	if err = c.boundStatus(s); err != nil {
 		return Reconciliation{}, err
 	}
 	if !reconcilable(s.Code) {
 		return Reconciliation{}, RemoteError{Status: s}
 	}
 	result := Reconciliation{Status: s}
+	result.Unstarted, err = c.reconcileUnstarted(cooldown, s)
+	if err != nil || result.Unstarted {
+		return result, err
+	}
+	return c.finishReconciliation(result)
+}
+
+func (c *Client) finishReconciliation(result Reconciliation) (Reconciliation, error) {
+	s := result.Status
 	if s.Code == screenwire.CodeOK {
 		result.Confirmed = c.complete(s)
 	}
 	if s.State == streamrx.Receiving || s.State == streamrx.Ready {
-		if err = c.abort(); err != nil {
+		if err := c.abort(); err != nil {
 			return Reconciliation{}, err
 		}
 	}
@@ -46,17 +62,22 @@ func (c *Client) Reconcile() (Reconciliation, error) {
 }
 
 func (c *Client) resolve(confirmed bool) {
-	c.baseline = [32]byte{}
 	if confirmed {
-		c.baseline = c.pending.Digest
+		c.baseline, c.baselineID = c.pending.Digest, c.pending.ID
+	} else {
+		c.baseline, c.baselineID = [32]byte{}, 0
 	}
+	c.clearPending()
+}
+
+func (c *Client) clearPending() {
 	c.pending = streamsession.Transaction{}
 	c.pendingBytes = 0
 }
 
 func (c *Client) boundStatus(s screenwire.Status) error {
 	if s.Boot != c.lease.Boot || s.Generation != c.lease.Generation {
-		c.baseline = [32]byte{}
+		c.baseline, c.baselineID = [32]byte{}, 0
 		return ErrResync
 	}
 	if !c.validProgress(s) {
@@ -104,4 +125,31 @@ func (c *Client) abort() error {
 		return screenwire.ErrRecord
 	}
 	return nil
+}
+
+func (c *Client) query(id uint64, digest [32]byte) (screenwire.Status, error) {
+	r, err := c.exchange(screenwire.Record{Kind: screenwire.Query, Epoch: c.lease.Generation, ID: id, Payload: digest[:]})
+	if err != nil {
+		return screenwire.Status{}, err
+	}
+	return r.Status, c.boundStatus(r.Status)
+}
+
+func (c *Client) reconcileUnstarted(cooldown bool, attempt screenwire.Status) (bool, error) {
+	if !cooldown || attempt.Code != screenwire.CodeOK || attempt.State != streamrx.Idle {
+		return false, nil
+	}
+	current, err := c.previousImageCurrent()
+	if err == nil && current {
+		c.clearPending()
+	}
+	return current, err
+}
+
+func (c *Client) previousImageCurrent() (bool, error) {
+	if c.baselineID == 0 {
+		return true, nil
+	}
+	status, err := c.query(c.baselineID, c.baseline)
+	return status.Code == screenwire.CodeOK && c.complete(status), err
 }

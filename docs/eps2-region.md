@@ -185,6 +185,12 @@ including51/51 planner statements. `git diff --check` passed. No hardware action
 
 ## Manager lifecycle and cadence checkpoint — 2026-09-30
 
+Refresh-on-change now applies in every author-selected mode. The explicit
+Full behavior recorded in this checkpoint was superseded by
+[Decision 018](../decisions/018-monochrome-panels-and-idle-refresh.md).
+Maintenance references in the following checkpoints describe the
+optional scheduler, which is disabled by default.
+
 Fact: opt-in `ScreenPartialOptions` now prepares old/new crops with the same
 confirmed full-refresh timestamp painted into both snapshots. Confirmed partial
 completion advances pixel confirmation without moving the full-refresh history

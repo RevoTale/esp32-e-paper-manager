@@ -7,6 +7,8 @@ current independent build/test commands. Link/path normalization is ongoing.
 ## Practical guides
 
 - [Portable display setup](portable-setup.md)
+- [Rev3 monochrome panel profiles and hardware evidence](monochrome-profiles.md)
+- [Refresh on change and the offline indicator](screen-maintenance.md)
 - [Upgrade an existing v0.3.0 installation](simple-setup.md#upgrade-a-v030-mobile-installation)
 - [Container deployment](container-deployment.md)
 - [ESP32 receiver and provisioning](../firmware/esp32/README.md)

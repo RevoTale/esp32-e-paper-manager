@@ -29,8 +29,8 @@ static void event(void *context, esp_event_base_t base, int32_t id, void *data) 
     }
 }
 static bool radio_init(void) {
-    // ESP-IDF v5.5.5 Wi-Fi station APIs; credentials remain in RAM, no NVS erase.
-    // https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/network/esp_wifi.html
+    // ESP-IDF v6.1.1 Wi-Fi station APIs; credentials remain in RAM, no NVS erase.
+    // https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32/api-reference/network/esp_wifi.html
     if (esp_netif_init() != ESP_OK || esp_event_loop_create_default() != ESP_OK ||
         !esp_netif_create_default_wifi_sta()) return false;
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT(); init.nvs_enable = 0;

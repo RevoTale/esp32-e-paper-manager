@@ -57,7 +57,7 @@ func (s *Screen) refreshLease() bool {
 }
 
 func (s *Screen) maintenanceDue(now time.Duration) bool {
-	return s.baseline != nil && s.cycles != nil && now-s.cycles.completed >= s.cycles.interval
+	return s.periodicMaintenance() && now-s.cycles.completed >= s.cycles.interval
 }
 
 // wakeDelay merges author grouping and safety maintenance on one timer. Elapsed
@@ -70,7 +70,7 @@ func (s *Screen) wakeDelay(now time.Duration) (time.Duration, bool, error) {
 	if s.cycles.resync && s.state.Current != 0 {
 		return 0, true, nil
 	}
-	if s.baseline != nil {
+	if s.periodicMaintenance() {
 		maintenance := max(0, s.cycles.interval-(now-s.cycles.completed))
 		if !pending || maintenance < delay {
 			delay = maintenance
@@ -91,4 +91,8 @@ func (s *Screen) forceLatest() error {
 	s.cycles.resync = true
 	s.notify()
 	return nil
+}
+
+func (s *Screen) periodicMaintenance() bool {
+	return s.baseline != nil && s.cycles != nil && s.cycles.interval > 0
 }

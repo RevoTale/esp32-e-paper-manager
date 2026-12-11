@@ -86,3 +86,44 @@ func TestProbeRequiresReconciliationAndBoundConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestReconnectChecksLastPhysicalIdentity(t *testing.T) {
+	for _, scenario := range []string{"unchanged", "overwritten", "lost reply"} {
+		t.Run(scenario, func(t *testing.T) {
+			c, _, rw, sink, frame := fixture(t)
+			if err := c.VerifyBaseline(); !errors.Is(err, ErrPending) {
+				t.Fatal("missing baseline", err)
+			}
+			if err := c.Send(frame); err != nil {
+				t.Fatal(err)
+			}
+			if scenario == "overwritten" {
+				rewriteStatus(t, rw, screenwire.Query, func(s *screenwire.Status) { s.CurrentImage = false })
+			}
+			if scenario == "lost reply" {
+				rw.dropKind = screenwire.Query
+			}
+			expected := map[string]error{"unchanged": nil, "overwritten": ErrResync, "lost reply": io.ErrUnexpectedEOF}
+			if err := c.VerifyBaseline(); !errors.Is(err, expected[scenario]) {
+				t.Fatal(err)
+			}
+			if sink.commits != 1 {
+				t.Fatal("reconnect redrew dashboard")
+			}
+		})
+	}
+}
+func TestConnectReportsRemainingPanelCooldown(t *testing.T) {
+	c, d, rw, _, _ := fixture(t)
+	if err := rw.connection.Disconnect(); err != nil {
+		t.Fatal(err)
+	}
+	rw.connection = d.Open()
+	rewriteStatus(t, rw, screenwire.Hello, func(s *screenwire.Status) { s.CooldownMS = 731 })
+	if _, err := c.Connect(rw); err != nil {
+		t.Fatal(err)
+	}
+	if c.CooldownMS() != 731 {
+		t.Fatal(c.CooldownMS())
+	}
+}

@@ -6,13 +6,13 @@ trap 'rm -rf -- "$stage"' EXIT
 
 for arch in arm64 amd64; do
   case "$arch" in
-    arm64) digest=5d5aab5b64b10dc5001cfa96b5bfa48393ae561e6d797c41a1fdd3f5d3843d03 ;;
-    amd64) digest=c485511e0906cb1e0277c5eecff1c4a77b89d76d0c940b685dc9fce2fad4b242 ;;
+    arm64) digest=91ed98320f1f591ba9c2895bf3b85bdda1a64542447fc314547dbd67cd43623c ;;
+    amd64) digest=a4774eb68d458e8159e3035fd0c4a18542b7fca5bd06482cf258b33f587a77a9 ;;
   esac
   kit="epaperctl-macos-$arch"
   upstream="esptool-macos-$arch"
   mkdir -p "$stage/$kit/bin"
-  wget -q -O "$stage/tool.tgz" "https://github.com/espressif/esptool/releases/download/v5.1.0/esptool-v5.1.0-macos-$arch.tar.gz"
+  wget -q -O "$stage/tool.tgz" "https://github.com/espressif/esptool/releases/download/v5.7.0/esptool-v5.7.0-macos-$arch.tar.gz"
   printf '%s  %s\n' "$digest" "$stage/tool.tgz" | sha256sum -c -
   tar -xzf "$stage/tool.tgz" -C "$stage/$kit/bin" --strip-components=1 \
     "$upstream/esptool" "$upstream/LICENSE" "$upstream/README.md"

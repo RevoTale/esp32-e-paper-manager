@@ -1,6 +1,6 @@
 #include "region.h"
 #include "bytes.h"
-#include "mbedtls/sha256.h"
+#include "crypto.h"
 #include <string.h>
 
 static bool digest_matches(const uint8_t *payload) {
@@ -9,7 +9,7 @@ static bool digest_matches(const uint8_t *payload) {
     uint8_t input[sizeof domain + EP_REGION_SIZE - 32], digest[32];
     memcpy(input, domain, sizeof domain);
     memcpy(input + sizeof domain, payload + 32, EP_REGION_SIZE - 32);
-    return !mbedtls_sha256(input, sizeof input, digest, 0) && !memcmp(digest, payload, 32);
+    return !ep_sha256(input, sizeof input, digest) && !memcmp(digest, payload, 32);
 }
 
 bool ep_region_decode(const uint8_t *p, size_t n, uint16_t width, uint16_t height, ep_region *out) {

@@ -40,7 +40,10 @@ type RegionPolicySender interface {
 }
 
 // Deferred means the receiver refused admission before any pixels were written.
-type Deferred struct{ Delay time.Duration }
+type Deferred struct {
+	Delay     time.Duration
+	Unstarted bool // The receiver proved that any existing author baseline is still current.
+}
 
 func (d Deferred) Error() string { return "display deferred frame admission for " + d.Delay.String() }
 

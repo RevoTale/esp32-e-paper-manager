@@ -1,4 +1,7 @@
 #include "runtime.h"
+#include "panel_select.h"
+#include "panel_setting.h"
+#include "display_guard.h"
 #include "network.h"
 #include "wifi_usb.h"
 #include "status_card.h"
@@ -13,7 +16,7 @@ static void hardware_failure(ep_runtime *r, ep_message *reply) {
     ep_record record;
     if (!ep_wire_decode(reply->bytes, reply->size, &record)) { reply->size = 0; return; }
     uint8_t body[88]; memcpy(body, record.payload, record.size);
-    ep_panel_diagnostic(&r->panel, body + 9);
+    ep_panel_diagnostic(r->trace, body + 9);
     if (!body[9]) { // Initialization/recovery refusal, not a fabricated BUSY/SPI sample.
         body[9] = 1; body[10] = 4; ep_put_le(body + 16, UINT32_MAX, 4);
     }
@@ -25,7 +28,7 @@ static void diagnostic(ep_runtime *r, const ep_record *request, ep_message *repl
     if (!ep_wire_decode(reply->bytes, reply->size, &record)) { reply->size = 0; return; }
     uint8_t body[84]; memcpy(body, record.payload, 48); body[1] = 0;
     if (request->kind == 10) { ep_network_health(body + 48); record.size = 56; }
-    else { ep_panel_status(&r->panel, body + 48); record.size = 84; }
+    else { ep_panel_status(r->trace, body + 48); record.size = 84; }
     record.payload = body;
     reply->size = (uint16_t)ep_wire_encode(reply->bytes, sizeof reply->bytes, &record);
 }
@@ -34,7 +37,15 @@ static void dispatch(ep_runtime *r, ep_source source, const ep_message *request,
     if (source == EP_NETWORK && !ep_network_live(request->connection)) return;
     if (!ep_owner_admit(&r->owner, source, request->connection, now_ms())) return;
     if (source == EP_USB) ep_network_block(true);
-    if (source == EP_USB && request->size == EP_WIFI_REQUEST && !memcmp(request->bytes,"EPW1",4)) {
+    if (source == EP_USB && request->size == EP_PANEL_REQUEST && ep_panel_request_valid(request->bytes)) {
+        uint32_t id = ep_be32(request->bytes + 20);
+        bool supported = id == 1 || ep_mono_lookup(id);
+        if (supported) ep_screen_disconnect(&r->screen);
+        bool saved = r->boot_safe && supported && !ep_display_guard_active() && ep_panel_setting_save(id);
+        if (supported) r->network_fenced = r->screen.fatal = true;
+        ep_panel_receipt(request->bytes, saved, reply->bytes);
+        reply->size = EP_PANEL_REPLY;
+    } else if (source == EP_USB && request->size == EP_WIFI_REQUEST && !memcmp(request->bytes,"EPW1",4)) {
         ep_screen_disconnect(&r->screen);
         const uint8_t *seed = r->wifi_seed[16] ? r->wifi_seed : NULL;
         (void)ep_wifi_usb_apply(r->boot_safe ? &r->flash : NULL,seed,request->bytes,reply->bytes);
@@ -88,8 +99,12 @@ void ep_runtime_run(ep_runtime *r) {
     }
 }
 void ep_runtime_status(ep_runtime *r, uint64_t now) {
-    if (r->owner.source == EP_USB || now-r->screen.last_refresh < r->screen.config.minimum_full_ms) return;
-    uint8_t details[4]; ep_network_details(details);
-    if (ep_status_render(&r->screen, &r->status_card, now, details))
-        r->screen.last_refresh = r->screen.observed = now_ms();
+    if (r->owner.source == EP_USB || r->screen.fatal) return;
+    ep_dashboard_connection(&r->dashboard, ep_network_authenticated(), now);
+    bool drawn = ep_dashboard_status(&r->dashboard, &r->screen, now);
+    if (!drawn && !r->network_configured && !r->dashboard.had_image) {
+        uint8_t details[4]; ep_network_details(details);
+        drawn = ep_status_render(&r->screen, r->dashboard.target, &r->status_card, now, details);
+    }
+    if (drawn) r->screen.last_refresh = r->screen.observed = now_ms();
 }

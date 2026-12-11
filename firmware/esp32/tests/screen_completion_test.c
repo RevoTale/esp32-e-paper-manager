@@ -29,7 +29,7 @@ static void fresh(ep_screen *screen) {
     memset(claim + 16, 3, 16);
     ep_sink sink = {NULL, begin, write_pixels, commit, abort_pixels};
     assert(ep_screen_init(screen, (ep_screen_config){8, 2, 2, 1, 1, 42, 1000}, sink, boot, identity));
-    assert(mbedtls_sha256(pixels, sizeof pixels, digest, 0) == 0);
+    assert(ep_sha256(pixels, sizeof pixels, digest) == 0);
     assert(send(screen, (ep_record){.kind=2, .payload=claim, .size=32}, 0) == 0);
     assert(send(screen, (ep_record){.kind=3, .epoch=1, .payload=claim, .size=32}, 0) == 0);
 }

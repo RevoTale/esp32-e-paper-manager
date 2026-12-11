@@ -80,7 +80,7 @@ type Screen struct {
 }
 
 func NewScreen(renderer ScreenRenderer, size display.Size, policy renderbatch.Policy) (*Screen, error) {
-	if renderer == nil || size.Width <= 0 || size.Height <= 0 || size.Width > 2048 || size.Height > 2048 || size.Width*size.Height > 1_048_576 {
+	if renderer == nil || !validScreenSize(size) {
 		return nil, ErrConfiguration
 	}
 	q, err := renderbatch.New(policy)
@@ -88,6 +88,10 @@ func NewScreen(renderer ScreenRenderer, size display.Size, policy renderbatch.Po
 		return nil, err
 	}
 	return &Screen{renderer: renderer, size: size, queue: q, started: time.Now(), wake: make(chan struct{}, 1)}, nil
+}
+
+func validScreenSize(size display.Size) bool {
+	return size.Width > 0 && size.Height > 0 && size.Width <= 2048 && size.Height <= 2048 && size.Width*size.Height <= 1_048_576
 }
 
 // Submit copies bounded UTF-8 input. An old base never overwrites a newer scene.
@@ -187,7 +191,7 @@ func (s *Screen) finishRender(rev renderbatch.Revision, frame display.Frame, war
 	}
 	s.prepared = true
 	s.state.Warnings = append([]renderdiag.Warning(nil), warnings...)
-	if s.samePixels(frame) && !s.refreshLease() && s.flightOptions.Mode != refreshpolicy.Full {
+	if s.samePixels(frame) && !s.refreshLease() {
 		s.state.Confirmed = rev
 		return ScreenDelivery{}, s.release()
 	}

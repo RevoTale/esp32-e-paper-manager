@@ -31,7 +31,7 @@ esp_err_t ep_storage_open(ep_flash *flash) {
         partition->size != STORE_BYTES || partition->erase_size != 4096 ||
         partition->encrypted || partition->readonly) return ESP_ERR_INVALID_STATE;
     // ESP-IDF owns cache/interrupt/core coordination; no direct ROM writes.
-    // https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/storage/partition.html
+    // https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32/api-reference/storage/partition.html
     *flash = (ep_flash){(void *)partition, read_store, write_store, erase_store};
     return ESP_OK;
 }

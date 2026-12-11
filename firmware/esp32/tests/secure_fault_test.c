@@ -1,5 +1,5 @@
 #include "secure.h"
-#include "mbedtls/md.h"
+#include "crypto.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -13,8 +13,7 @@ static void host_proof(void) {
     memcpy(message + position, identity, 16); position += 16;
     memcpy(message + position, challenge, 56); position += 56;
     memcpy(message + position, auth + 8, 32);
-    assert(mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256),
-        key, sizeof key, message, sizeof message, auth + 40) == 0);
+    assert(ep_hmac(key, message, sizeof message, auth + 40) == 0);
 }
 static void fixture(void) {
     memset(key, 0x36, sizeof key); memset(identity, 0x7b, sizeof identity);
@@ -58,14 +57,31 @@ static void handshake_faults(void) {
     fixture(); assert(ep_challenge(key, identity, UINT64_MAX, UINT64_MAX, challenge));
     host_proof(); start(&session); ep_secure_free(&session);
 }
+static mbedtls_svc_key_id_t host_record_key(const char *label, psa_key_usage_t usage) {
+    const char master_label[] = "epaper/session/v1";
+    uint8_t input[sizeof master_label - 1 + 16 + 56 + 32], master[32], directional[32];
+    size_t offset = sizeof master_label - 1;
+    memcpy(input, master_label, offset);
+    memcpy(input + offset, identity, 16); offset += 16;
+    memcpy(input + offset, challenge, 56); offset += 56;
+    memcpy(input + offset, auth + 8, 32);
+    assert(ep_hmac(key, input, sizeof input, master) == PSA_SUCCESS);
+    assert(ep_hmac(master, (const uint8_t *)label, strlen(label), directional) == PSA_SUCCESS);
+    mbedtls_svc_key_id_t result = MBEDTLS_SVC_KEY_ID_INIT;
+    assert(ep_gcm_key(directional, usage, &result) == PSA_SUCCESS);
+    return result;
+}
 // Independent record framing using the negotiated receiving key and native GCM.
-static size_t host_seal(ep_secure *s, uint64_t sequence, const uint8_t *plain,
+static size_t host_seal(uint64_t sequence, const uint8_t *plain,
                          size_t size, uint8_t *wire) {
     uint8_t nonce[12]; memcpy(nonce, "H2D1", 4); ep_put_be64(nonce + 4, sequence);
     memset(wire, 0, 16); ep_put_be64(wire, sequence);
     wire[8] = (uint8_t)(size >> 8); wire[9] = (uint8_t)size;
-    assert(mbedtls_gcm_crypt_and_tag(&s->receive, MBEDTLS_GCM_ENCRYPT, size,
-        nonce, sizeof nonce, wire, 16, plain, wire + 16, 16, wire + 16 + size) == 0);
+    mbedtls_svc_key_id_t outgoing = host_record_key("epaper/host-to-device/v1", PSA_KEY_USAGE_ENCRYPT);
+    size_t written = 0;
+    assert(psa_aead_encrypt(outgoing, PSA_ALG_GCM, nonce, sizeof nonce, wire, 16, plain, size,
+        wire + 16, size + 16, &written) == PSA_SUCCESS && written == size + 16);
+    assert(psa_destroy_key(outgoing) == PSA_SUCCESS);
     return size + 32;
 }
 static void rejected(ep_secure *s, const uint8_t *wire, size_t size, size_t capacity) {
@@ -78,19 +94,19 @@ static void rejected(ep_secure *s, const uint8_t *wire, size_t size, size_t capa
 static void record_faults(void) {
     ep_secure session; uint8_t wire[1089], plain[1057], output[1056];
     memset(plain, 0x81, sizeof plain); fixture(); start(&session);
-    size_t size = host_seal(&session, 0, plain, 17, wire), written;
+    size_t size = host_seal(0, plain, 17, wire), written;
     for (size_t byte = 0; byte < size; byte++) {
         wire[byte] ^= 1; rejected(&session, wire, size, sizeof output); wire[byte] ^= 1;
     }
     for (size_t cut = 0; cut < size; cut++) rejected(&session, wire, cut, sizeof output);
     rejected(&session, wire, size + 1, sizeof output);
     rejected(&session, wire, size, 16);
-    size = host_seal(&session, 1, plain, 17, wire); rejected(&session, wire, size, sizeof output);
-    size = host_seal(&session, 0, plain, 17, wire);
+    size = host_seal(1, plain, 17, wire); rejected(&session, wire, size, sizeof output);
+    size = host_seal(0, plain, 17, wire);
     assert(ep_secure_open(&session, wire, size, output, sizeof output, &written));
     assert(written == 17 && !memcmp(output, plain, written));
     rejected(&session, wire, size, sizeof output); // Prior authenticated envelope replay.
-    size = host_seal(&session, 1, plain, 1057, wire); rejected(&session, wire, size, sizeof output);
+    size = host_seal(1, plain, 1057, wire); rejected(&session, wire, size, sizeof output);
     ep_secure_free(&session);
 }
 static void record_boundaries(void) {
@@ -99,7 +115,7 @@ static void record_boundaries(void) {
     const size_t lengths[] = {0, 1056};
     for (unsigned i = 0; i < sizeof lengths / sizeof lengths[0]; i++) {
         size_t size = lengths[i], written = 99;
-        size_t envelope = host_seal(&session, session.receive_sequence, plain, size, wire);
+        size_t envelope = host_seal(session.receive_sequence, plain, size, wire);
         assert(ep_secure_open(&session, wire, envelope, output, size, &written));
         assert(written == size && !memcmp(output, plain, size));
         uint64_t sequence = session.send_sequence;
@@ -107,8 +123,10 @@ static void record_boundaries(void) {
         assert(written == size + 32 && ep_be64(wire) == sequence);
         assert(ep_filled(wire + 10, 6, 0));
         memcpy(nonce, "D2H1", 4); ep_put_be64(nonce + 4, sequence);
-        assert(mbedtls_gcm_auth_decrypt(&session.send, size, nonce, sizeof nonce, wire, 16,
-            wire + 16 + size, 16, wire + 16, output) == 0);
+        mbedtls_svc_key_id_t incoming = host_record_key("epaper/device-to-host/v1", PSA_KEY_USAGE_DECRYPT);
+        assert(psa_aead_decrypt(incoming, PSA_ALG_GCM, nonce, sizeof nonce, wire, 16,
+            wire + 16, size + 16, output, sizeof output, &written) == PSA_SUCCESS && written == size);
+        assert(psa_destroy_key(incoming) == PSA_SUCCESS);
         assert(!memcmp(output, plain, size));
     }
     size_t written = 99; uint64_t sequence = session.send_sequence;
@@ -122,10 +140,10 @@ static void record_boundaries(void) {
     assert(session.send_sequence == UINT64_MAX && ep_be64(wire) == UINT64_MAX - 1);
     assert(!ep_secure_seal(&session, plain, 0, wire, 32, &written) && written == 0);
     session.receive_sequence = UINT64_MAX - 1;
-    size_t envelope = host_seal(&session, UINT64_MAX - 1, plain, 0, wire);
+    size_t envelope = host_seal(UINT64_MAX - 1, plain, 0, wire);
     assert(ep_secure_open(&session, wire, envelope, output, 0, &written));
     assert(session.receive_sequence == UINT64_MAX && written == 0);
-    envelope = host_seal(&session, UINT64_MAX, plain, 0, wire);
+    envelope = host_seal(UINT64_MAX, plain, 0, wire);
     rejected(&session, wire, envelope, sizeof output);
     ep_secure_free(&session); rejected(&session, wire, envelope, sizeof output);
     assert(!ep_secure_seal(&session, plain, 0, wire, 32, &written) && written == 0);

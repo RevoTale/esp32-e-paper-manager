@@ -28,7 +28,7 @@ type screenConfig struct {
 }
 
 func screenFlags(f *flag.FlagSet, c *screenConfig) {
-	displayFlags(f, c)
+	displayFlags(f, c, false)
 	f.StringVar(&c.deviceCert, "device-tls-cert", "", "device listener TLS certificate chain")
 	f.StringVar(&c.deviceKey, "device-tls-key", "", "device listener TLS private key")
 	f.BoolVar(&c.enabled, "screen", false, "use the native Go HTML/inline-CSS screen renderer")
@@ -39,10 +39,10 @@ func screenFlags(f *flag.FlagSet, c *screenConfig) {
 	f.BoolVar(&c.refreshPolicy, "refresh-policy", false, "enable negotiated cadence override and urgent metadata; requires matching ESP32 firmware")
 }
 
-func displayFlags(f *flag.FlagSet, c *screenConfig) {
-	partialFlags(f, &c.partial)
+func displayFlags(f *flag.FlagSet, c *screenConfig, portable bool) {
+	partialFlags(f, &c.partial, portable)
 	f.StringVar(&c.timezone, "timezone", "Europe/Kiev", "USB corner time zone; Wi-Fi uses the USB-provisioned enrollment zone")
-	f.DurationVar(&c.maintenance, "maintenance-interval", 10*time.Minute, "periodic full-refresh interval, still bounded by device cooldown")
+	f.DurationVar(&c.maintenance, "maintenance-interval", 0, "optional periodic full refresh (0 disables), bounded by device cooldown")
 	f.IntVar(&c.size.Width, "width", 800, "logical display width in pixels")
 	f.IntVar(&c.size.Height, "height", 480, "logical display height in pixels")
 	f.DurationVar(&c.interval, "full-interval", 180*time.Second, "normal refresh interval; shorter than 180s requires refresh-policy operator override")
@@ -108,8 +108,8 @@ func validateScreen(c screenConfig) error {
 }
 
 func validateRefresh(c screenConfig) error {
-	if !c.trusted || c.interval <= 0 || (!c.refreshPolicy && c.interval < 180*time.Second) || c.maintenance <= 0 {
-		return errors.New("screen requires trusted-html and positive maintenance; full-interval <180s needs refresh-policy")
+	if !c.trusted || c.interval <= 0 || (!c.refreshPolicy && c.interval < 180*time.Second) || c.maintenance < 0 {
+		return errors.New("screen requires trusted-html and non-negative maintenance; full-interval <180s needs refresh-policy")
 	}
 	if c.refreshPolicy {
 		_, err := screenwire.EncodeRefreshBegin([32]byte{}, refreshpolicy.Options{}, refreshpolicy.Policy{Normal: c.interval, Urgent: c.urgent})

@@ -5,14 +5,15 @@ static bool active(const ep_screen *s) { return s->state == 1 || s->state == 2; 
 bool ep_screen_init(ep_screen *s, ep_screen_config config, ep_sink sink, const uint8_t boot[16], const uint8_t id[16]) {
     if (!config.width || !config.height || !config.max_chunk || config.max_chunk > 1024 ||
         !config.version || !config.profile || !config.minimum_full_ms || !config.passes || config.passes > 2 ||
-        !sink.begin || !sink.write || !sink.commit || !sink.abort || ep_filled(boot, 16, 0)) return false;
+        !sink.begin || !sink.write || !sink.commit || !sink.abort || ep_filled(boot, 16, 0) || psa_crypto_init() != PSA_SUCCESS) return false;
     memset(s, 0, sizeof *s); s->sink = sink; s->config = config;
     memcpy(s->boot, boot, 16); memcpy(s->device_id, id, 16);
-    mbedtls_sha256_init(&s->hash);
+    s->hash = psa_hash_operation_init();
     return true;
 }
 uint8_t ep_screen_fail(ep_screen *s, uint8_t code) {
     if (code == 11) s->fatal = true;
+    if (psa_hash_abort(&s->hash) != PSA_SUCCESS) { s->fatal = true; code = 11; }
     if (active(s) && s->sink.abort(s->sink.context)) { s->fatal = true; code = 11; }
     s->state = 4; s->failure = code;
     return code;

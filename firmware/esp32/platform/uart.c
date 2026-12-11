@@ -18,7 +18,7 @@ bool ep_uart_poll_byte(uint8_t *out) {
     // ESP-IDF uart_read_bytes consumes bytes before returning their count.
     // A clock check after success would lose the packet's first byte when the
     // scheduler resumes late. Full-record deadlines remain in ep_uart_read.
-    // https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/peripherals/uart.html
+    // https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32/api-reference/peripherals/uart.html
     return uart_read_bytes(UART_NUM_0, out, 1, ticks) == 1;
 }
 bool ep_uart_read(void *out, size_t size, int64_t deadline_us) {

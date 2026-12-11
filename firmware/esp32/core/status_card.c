@@ -13,35 +13,52 @@ static const uint8_t font[26][5] = {
 };
 static const char *const labels[] = {"WAITING FOR SETUP","JOINING WIFI","CONNECTING TCP","CHECKING TLS",
     "ENROLLING DISPLAY","AUTHENTICATING","MANAGER CONNECTED","RETRYING","RESOLVING DNS","TLS PIN MISMATCH","CERTIFICATE INVALID","RADIO INIT FAILED"};
-static void line(uint8_t row[100], const char *text, unsigned y) {
-    if (y >= 28) return;
-    for (unsigned i=0; text[i] && i<30; i++) {
+static void line(uint8_t *row, unsigned count, unsigned col, unsigned width, const char *text, unsigned y) {
+    unsigned chars = (unsigned)strlen(text);
+    unsigned scale = width / (chars * 6u + 4u);
+    if (scale > 4) scale = 4;
+    if (scale == 0) scale = 1;
+    if (y >= 7u * scale) return;
+    unsigned span = chars * 6u * scale;
+    unsigned left = width > span ? (width - span) / 2u : 0;
+    for (unsigned i=0; i<chars; i++) {
         char c=text[i];
         if (c<'A' || c>'Z') continue;
-        for (unsigned x=0;x<20;x++) {
-            unsigned bit=40+i*24+x;
-            if (font[c-'A'][x/4] & (1U<<(y/4))) row[bit/8] |= (uint8_t)(128U>>(bit%8));
+        for (unsigned x=0;x<5u*scale;x++) {
+            unsigned bit=left+i*6u*scale+x;
+            if (bit >= width || bit/8u < col || bit/8u >= col + count) continue;
+            if (font[c-'A'][x/scale] & (1U<<(y/scale))) row[bit/8u-col] |= (uint8_t)(128U>>(bit%8u));
         }
     }
 }
-static bool draw(ep_sink *s, uint8_t phase, uint8_t failure) {
-    uint8_t row[100];
+static bool draw(ep_sink *s, ep_screen_config config, uint8_t phase, uint8_t failure) {
+    uint8_t row[128];
+    unsigned stride = ((unsigned)config.width + 7u) / 8u;
     if (s->begin(s->context)) return false;
-    for (uint8_t pass=0;pass<2;pass++) {
-        for (unsigned y=0;y<480;y++) {
-            memset(row,0,sizeof row);
-            line(row,"DISPLAY STATUS",y-80);
-            line(row,labels[phase],y-180);
-            if (failure) { line(row,"LAST FAILURE",y-275); line(row,labels[failure],y-320); }
-            if (s->write(s->context,pass,y*100,row,sizeof row)) return false;
+    for (uint8_t pass=0;pass<config.passes;pass++) {
+        for (unsigned y=0;y<config.height;y++) {
+            for (unsigned col=0;col<stride;) {
+                unsigned count = stride-col;
+                if (count > sizeof row) count = sizeof row;
+                memset(row,0,count);
+                line(row,count,col,config.width,"DISPLAY STATUS",y-config.height/6u);
+                line(row,count,col,config.width,labels[phase],y-3u*config.height/8u);
+                if (failure) {
+                    line(row,count,col,config.width,"LAST FAILURE",y-4u*config.height/7u);
+                    line(row,count,col,config.width,labels[failure],y-2u*config.height/3u);
+                }
+                if (s->write(s->context,pass,y*stride+col,row,count)) return false;
+                col += count;
+            }
         }
     }
     return s->commit(s->context)==0;
 }
 // This runs on the panel owner only, when both input queues are idle.
-bool ep_status_render(ep_screen *s, unsigned *last, uint64_t now, const uint8_t d[4]) {
+bool ep_status_render(ep_screen *s, ep_sink sink, unsigned *last, uint64_t now, const uint8_t d[4]) {
     if (s->fatal || s->state==1 || s->state==2 ||
-        now-s->last_refresh<s->config.minimum_full_ms) return false;
+        !s->config.width || !s->config.height || !s->config.passes ||
+        now<s->last_refresh || now-s->last_refresh<s->config.minimum_full_ms) return false;
 
     // Keep the last failed stage visible across the next short retry.
     uint8_t phase=d[2] && d[0]!=6 && d[0]!=11 ? 7 : d[0];
@@ -50,6 +67,6 @@ bool ep_status_render(ep_screen *s, unsigned *last, uint64_t now, const uint8_t 
     if (*last==code) return false;
     *last=code;
     s->current_image=false;
-    if (!draw(&s->sink,phase,d[1])) { (void)s->sink.abort(s->sink.context); s->fatal=true; }
+    if (!draw(&sink,s->config,phase,d[1])) { (void)sink.abort(sink.context); s->fatal=true; }
     return true;
 }

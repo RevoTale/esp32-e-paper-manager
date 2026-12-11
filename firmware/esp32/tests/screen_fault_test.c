@@ -34,7 +34,7 @@ static void fresh_profile(ep_screen *screen, ep_screen_config config) {
     fail_begin = fail_write = fail_commit = fail_abort = false;
     memset(pixels, 0, sizeof pixels);
     memcpy(claim, boot, 16); memset(claim + 16, 0x67, 16);
-    assert(mbedtls_sha256(pixels, sizeof pixels, digest, 0) == 0);
+    assert(ep_sha256(pixels, sizeof pixels, digest) == 0);
     ep_sink sink = {NULL, begin, write_pixels, commit, abort_pixels};
     assert(ep_screen_init(screen, config, sink, boot, identity));
     assert(send(screen, (ep_record){.kind=2, .payload=claim, .size=32}, 0) == 0);
@@ -149,7 +149,7 @@ static void profile_padding_and_cadence(void) {
         assert(ep_le(caps + 6, 2) == 3 && caps[8] == 1 && ep_le(caps + 12, 4) == 42);
         assert(ep_le(caps + 16, 2) == 7 && ep_le(caps + 20, 4) == 17);
         const uint8_t frame[] = {0x55, 0x80, 0xaa, 0};
-        assert(mbedtls_sha256(frame, sizeof frame, digest, 0) == 0);
+        assert(ep_sha256(frame, sizeof frame, digest) == 0);
         assert(send(&screen, transaction(4, 1), 16) == 6 && begins == 0);
         assert(send(&screen, transaction(4, 1), 17) == 0);
         ep_record record = chunk(1, 0, 0, 1); record.payload = frame;

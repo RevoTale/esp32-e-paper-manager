@@ -42,7 +42,7 @@ func cycleFixture(t *testing.T, policy renderbatch.Policy) (*Screen, *cycleClock
 	t.Helper()
 	c := &cycleClock{wall: time.Date(2026, 9, 7, 12, 34, 0, 0, time.UTC)}
 	s, err := NewScreenWithOptions(reservedRenderer{}, display.Size{Width: 200, Height: 40}, policy,
-		ScreenOptions{Zone: time.FixedZone("fixture", 2*60*60), Now: func() time.Time { return c.wall }})
+		ScreenOptions{Zone: time.FixedZone("fixture", 2*60*60), Now: func() time.Time { return c.wall }, MaintenanceInterval: DefaultMaintenanceInterval})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,6 +87,27 @@ func TestScreenCycleStampUsesTimezoneAndAwaitsACK(t *testing.T) {
 		t.Fatal("wrong timezone stamp", err)
 	}
 	confirmCycle(t, s, first)
+}
+
+func TestDefaultScreenDoesNotScheduleIdleRefresh(t *testing.T) {
+	c := &cycleClock{wall: time.Date(2026, 9, 7, 12, 34, 0, 0, time.UTC)}
+	s, err := NewScreenWithOptions(reservedRenderer{}, display.Size{Width: 200, Height: 40}, renderbatch.Policy{},
+		ScreenOptions{Zone: time.UTC, Now: func() time.Time { return c.wall }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.elapsedClock = func() time.Duration { return c.tick }
+	submitCycle(t, s, c, "first")
+	confirmCycle(t, s, nextCycle(t, s, c))
+	first := *s.Status().FullRefresh
+
+	c.advance(48 * time.Hour)
+	if delay, pending, err := s.waitReady(); err != nil || pending || delay != 0 {
+		t.Fatal(delay, pending, err)
+	}
+	if d := nextCycle(t, s, c); d.Revision != 0 || *s.Status().FullRefresh != first {
+		t.Fatal(d, s.Status())
+	}
 }
 
 func TestScreenCycleNoOpDoesNotAdvancePhysicalHistory(t *testing.T) {

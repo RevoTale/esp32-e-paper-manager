@@ -12,6 +12,9 @@ static int transfer(ep_panel75 *p, bool data, const uint8_t *bytes, size_t n) {
     int release = io->pin(io->context, EP_CS, true);
     return result || release ? ep_panel_error(p) : 0;
 }
+int ep_panel_send_command(ep_panel75 *p, uint8_t command) {
+    return transfer(p, false, &command, 1);
+}
 int ep_panel_data(ep_panel75 *p, const uint8_t *bytes, size_t n) {
     return transfer(p, true, bytes, n);
 }

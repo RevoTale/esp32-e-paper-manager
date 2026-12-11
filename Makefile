@@ -65,7 +65,7 @@ latency: native-build
 	ctest --test-dir "$(BUILD_DIR)/native" --verbose --no-tests=error -L latency
 
 c-size: native
-	clang-tidy-19 -p "$(BUILD_DIR)/native" firmware/esp32/core/*.c firmware/esp32/tests/*.c firmware/esp32/platform/net_io.c firmware/esp32/platform/display_guard.c firmware/esp32/platform/uart.c
+	clang-tidy-23 -p "$(BUILD_DIR)/native" firmware/esp32/core/*.c firmware/esp32/tests/*.c firmware/esp32/platform/net_io.c firmware/esp32/platform/display_guard.c firmware/esp32/platform/uart.c
 
 interop: native
 	go build -trimpath -o "$(BUILD_DIR)/epaperprovision-test" ./cmd/epaperprovision

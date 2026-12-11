@@ -34,10 +34,11 @@ pass. The device-link listener does not authorize public HTML submission.
    conservative negotiated full-refresh cooldown. Rechecking a ready connection
    does not extend that deadline indefinitely.
 
-Maintenance defaults to 600 seconds from confirmed completion. It may bypass
-optional author debounce to prevent starvation, but never device cadence. It
-uses the latest valid scene, a separate CycleID and an unstamped pixel baseline;
-updating the timestamp cannot itself create a pixel-diff update loop.
+Periodic maintenance is disabled by default. When explicitly enabled, its
+interval is measured from confirmed completion. It may bypass optional author
+debounce to prevent starvation, but never device cadence. It uses the latest
+valid scene, a separate CycleID and an unstamped pixel baseline; updating the
+timestamp cannot itself create a pixel-diff update loop.
 
 ## Evidence and limits
 

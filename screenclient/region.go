@@ -26,7 +26,6 @@ func (c *Client) SendRegion(region screenwire.RegionBegin, old, next []byte) err
 	}
 	c.next++
 	c.pending = streamsession.Transaction{Lease: c.lease, ID: c.next, Digest: [32]byte(b[:32])}
-	c.baseline = [32]byte{}
 	c.pendingBytes = uint32(len(old))
 	r, err := c.exchange(screenwire.Record{Kind: screenwire.BeginRegion, Epoch: c.lease.Generation, ID: c.next, Payload: b[:]})
 	if err != nil {

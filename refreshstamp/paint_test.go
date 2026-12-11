@@ -99,3 +99,28 @@ func TestPaintRejectsBeforeMutation(t *testing.T) {
 		t.Fatalf("occupied corner was overwritten: %v", err)
 	}
 }
+
+func TestNarrowTimestampUsesTwoFullSizeLines(t *testing.T) {
+	frame := testFrame(t, 104, 80, 1)
+	rect, err := Bounds(frame.Size())
+	if err != nil || rect.Dx() != 78 || rect.Dy() != 36 {
+		t.Fatalf("compact bounds = %v, %v", rect, err)
+	}
+	seedOutside(frame, rect)
+	before := bytes.Clone(frame.Bytes())
+	if err = Paint(frame, testLabel(t)); err != nil {
+		t.Fatal(err)
+	}
+	assertOutsideUnchanged(t, frame, before, rect)
+	rows := [2]int{}
+	for y := rect.Min.Y + 1; y < rect.Max.Y-1; y++ {
+		for x := rect.Min.X + 1; x < rect.Max.X-1; x++ {
+			if frame.Pixel(x, y) == display.Black {
+				rows[(y-rect.Min.Y)/18]++
+			}
+		}
+	}
+	if rows[0] == 0 || rows[1] == 0 {
+		t.Fatal("missing date or time", rows)
+	}
+}

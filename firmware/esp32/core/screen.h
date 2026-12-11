@@ -1,9 +1,9 @@
 #pragma once
 #include "wire.h"
 #include "region.h"
-#include "mbedtls/sha256.h"
+#include "crypto.h"
 
-// Single owner. Sink writes borrow pixels; no retained MCU frame buffer.
+// Single owner. Sinks borrow chunk data during write. The dashboard sink retains the confirmed image.
 typedef struct {
     void *context;
     int (*begin)(void *);
@@ -27,16 +27,31 @@ typedef struct {
     ep_screen_config config;
     ep_region_sink regions;
     ep_region region;
-    mbedtls_sha256_context hash;
+    psa_hash_operation_t hash;
     uint8_t boot[16], device_id[16], claim[16], digest[32];
     uint64_t generation, consumed, transaction;
     uint64_t observed, started, progress, last_refresh;
     uint32_t offset;
-    uint8_t state, pass, failure;
+    uint8_t state, pass, failure, partial_updates;
     bool bound, current_image, fatal, refresh_pending, region_mode;
 } ep_screen;
 bool ep_screen_init(ep_screen *, ep_screen_config, ep_sink, const uint8_t boot[16], const uint8_t id[16]);
 bool ep_screen_regions(ep_screen *, ep_region_sink);
+// Owner-side bounds shared by Wi-Fi, USB and device-local partial refresh.
+enum { EP_PANEL75_PARTIAL_MS = 1000, EP_PANEL75_PARTIAL_MAX = 5, EP_PANEL75_PARTIAL_BYTES = 12000 };
+static inline uint32_t ep_screen_partial_interval(uint32_t requested_ms) {
+    return requested_ms < EP_PANEL75_PARTIAL_MS ? EP_PANEL75_PARTIAL_MS : requested_ms;
+}
+static inline uint8_t ep_screen_partial_admission(const ep_screen *s, uint32_t bytes, uint32_t requested_ms, uint64_t now) {
+    if (!s->regions.begin || !bytes || bytes > EP_PANEL75_PARTIAL_BYTES) return 12;
+    if (s->partial_updates >= EP_PANEL75_PARTIAL_MAX) return 5;
+    if (now < s->last_refresh) return 10;
+    return now - s->last_refresh < ep_screen_partial_interval(requested_ms) ? 6 : 0;
+}
+static inline void ep_screen_count_refresh(ep_screen *s, bool partial) {
+    if (!partial) s->partial_updates = 0;
+    else if (s->partial_updates < EP_PANEL75_PARTIAL_MAX) s->partial_updates++;
+}
 void ep_screen_disconnect(ep_screen *);
 uint8_t ep_screen_tick(ep_screen *, uint64_t now_ms);
 void ep_screen_completed(ep_screen *, uint8_t operation, uint8_t code,

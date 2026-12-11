@@ -3,12 +3,15 @@ package adminserver
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/RevoTale/esp32-e-paper-manager/internal/kitcache"
 	"github.com/RevoTale/esp32-e-paper-manager/internal/onboarding"
 )
 
@@ -22,9 +25,28 @@ func TestPlatformKit(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := "/admin/devices/" + d.ID + "/kit/"
+	f.request(t, "GET", path+"linux-arm64", "", "", "wrong", 401)
 	f.request(t, "GET", path+"other", "", "", "local", 404)
 	f.request(t, "GET", path+"linux-arm64", "", "", "local", 503)
+	s, err := onboarding.OpenSettings(f.dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	f.handler = New(s, f.reg, f.dir, "local", nil, Operations{OpenKit: func(_ context.Context, platform string) (kitcache.Archive, error) {
+		calls++
+		kit, err := zip.OpenReader(filepath.Join(f.dir, "epaperctl-"+platform+".zip"))
+		if err != nil {
+			return kitcache.Archive{}, err
+		}
+		return kitcache.Archive{Reader: &kit.Reader, Closer: kit}, nil
+	}})
+	f.request(t, "GET", path+"linux-arm64", "", "", "wrong", http.StatusUnauthorized)
 	f.request(t, "GET", "/admin/devices/bad/kit/linux-arm64", "", "", "local", 404)
+	if calls != 0 {
+		t.Fatal("requested platform tools before authentication and pending validation")
+	}
+	f.request(t, "GET", path+"linux-arm64", "", "", "local", 503)
 	writeToolFixture(t, f.dir)
 	f.request(t, "GET", path+"linux-arm64", "", "", "local", 503)
 	image := append([]byte{0xe9}, make([]byte, 23)...)

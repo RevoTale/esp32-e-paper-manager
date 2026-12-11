@@ -7,9 +7,9 @@ panel acceptance, change the refresh waveform, or enable partial refreshes.
 ## Construction and ownership
 
 `NewScreenWithOptions(renderer, size, policy, ScreenOptions{...})` enables this
-path. `Zone` is required and comes from authenticated enrollment. A zero
-`MaintenanceInterval` selects 600 seconds; a positive duration overrides it;
-negative durations reject. `Now` defaults to `time.Now` and supplies wall time
+path. `Zone` is required and comes from authenticated enrollment. Maintenance
+is off by default. A positive `MaintenanceInterval` enables it. Negative
+durations reject. `Now` defaults to `time.Now` and supplies wall time
 only. The caller establishes clock trust; the coordinator validates shape and
 ordering, not NTP state or the correctness of the host clock.
 
@@ -65,11 +65,11 @@ success confirms that candidate. `FullRefresh` exposes historical cycle/start/
 completion evidence; `RefreshTrusted` distinguishes usable evidence from
 history retained after ambiguity or reset.
 
-Maintenance becomes due 600 seconds (or the configured interval) after the last
+When enabled, maintenance becomes due at the configured interval after the last
 successful completion, measured with elapsed monotonic time. The same pump
 timer combines this deadline with author grouping and the device cooldown.
 Maintenance bypasses optional grouping, **never device availability or its
-minimum refresh interval**. Startup remains conservatively cooled down. Each
+minimum refresh interval**. Portable startup uses the remaining cooldown reported by the authenticated receiver. Fixed transports retain the conservative startup guard. Each
 success starts a new interval from completion: a long offline gap schedules one
 current full cycle, not a catch-up burst. These clock roles follow Go's
 [monotonic-clock contract](https://pkg.go.dev/time#hdr-Monotonic_Clocks).
@@ -88,6 +88,29 @@ a clock error, invalidates reusable proof, and does not advance the historical
 timestamp. It does not claim that the physical cycle failed to occur. Negative
 or regressing elapsed observations also reject, including observations older
 than a concurrent author submission.
+
+## Receiver connection indicator
+
+The receiver retains one packed dashboard, including the timestamp supplied by
+the manager. It allocates exactly `ceil(width / 8) × height` bytes of RAM, or
+48,000 bytes on the 800×480 panel. Cold boot and interrupted refreshes leave the
+snapshot unconfirmed. The receiver skips dashboard overlays until a complete
+dashboard is confirmed. Setup can still show a card before first enrollment.
+
+Once an authenticated, bound manager connection drops, a sustained outage adds
+`OFFLINE` in the reserved bottom corner. Partial-capable profiles update the
+corner alone while their shared partial-refresh budget permits it. At the
+consecutive partial limit, the next indicator transition waits for full refresh
+readiness. Full-only profiles redraw the retained dashboard with the indicator.
+The receiver restores the original corner after an authenticated reconnect. It
+keeps the original dashboard timestamp and observes the physical cooldown for
+both local writes. Repeated attempts during one outage leave the panel idle.
+
+The manager checks an idle connection with authenticated read-only traffic.
+The receiver allows 65 seconds for an idle request. It starts that window after
+sending the previous reply, so time spent on a physical refresh is outside the
+idle window. The receiver waits three seconds after detected loss and one second
+after a restored bind before changing the indicator.
 
 ## Evidence and limits
 

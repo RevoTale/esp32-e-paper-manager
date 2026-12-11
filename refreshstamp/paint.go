@@ -11,9 +11,13 @@ import (
 var ErrOccupied = errors.New("refreshstamp: content occupies reserved corner")
 
 // Bounds derives the reserved rectangle from the existing timestamp font and
-// padding. A smaller display rejects instead of shrinking unreadable glyphs.
+// padding. A narrow screen stacks the date and time at the same glyph size.
 func Bounds(size display.Size) (image.Rectangle, error) {
 	width, height := bitmapfont.TimestampDimensions()
+	if size.Width < width {
+		metrics := bitmapfont.ForSize(bitmapfont.TimestampSize)
+		width, height = 10*metrics.Advance+2*bitmapfont.TimestampPad, metrics.Height+metrics.LineHeight+2*bitmapfont.TimestampPad
+	}
 	if size.Width < width || size.Height < height {
 		return image.Rectangle{}, display.ErrFrameGeometry
 	}
@@ -66,6 +70,17 @@ func stampInk(label Label, metrics bitmapfont.Metrics, x, y, width, height int) 
 	if x < 0 || y < 0 {
 		return false
 	}
+	text := label.text[:]
+	if width < len(text)*metrics.Advance+2*bitmapfont.TimestampPad {
+		text, y = stampLine(text, y, metrics.LineHeight)
+	}
 	index := x / metrics.Advance
-	return index < len(label.text) && bitmapfont.RunePixel(rune(label.text[index]), x%metrics.Advance, y, metrics)
+	return index < len(text) && bitmapfont.RunePixel(rune(text[index]), x%metrics.Advance, y, metrics)
+}
+
+func stampLine(text []byte, y, lineHeight int) ([]byte, int) {
+	if y < lineHeight {
+		return text[:10], y
+	}
+	return text[11:], y - lineHeight
 }

@@ -25,7 +25,7 @@ func (s *Screen) configurePartial(options *ScreenPartialOptions) error {
 	if options.MaxConsecutive == 0 {
 		return ErrConfiguration
 	}
-	if err := options.Rules.Validate(s.size); err != nil {
+	if err := options.Rules.Validate(s.size); err != nil && !s.cycles.negotiatedPanel {
 		return err
 	}
 	copy := *options

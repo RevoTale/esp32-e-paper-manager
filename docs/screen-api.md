@@ -78,15 +78,17 @@ PUT may later fail rendering; inspect status rather than treating 202 as success
 
 Optional mutation headers: `X-Update-Priority: normal|urgent` and
 `X-Refresh-Mode: auto|partial|full`. Defaults are normal/auto. Duplicate or empty
-option headers reject. Partial is a request, not a capability guarantee; the
-accepted full-only firmware does not advertise partial refresh. The separate
-candidate and `-experimental-partial` manager option enable negotiation, not
-automatic physical qualification.
+option headers reject. Partial is a request, not a capability guarantee. The
+selected profile advertises its supported mode. Portable `serve` enables small
+updates by default for the region-capable 7.5-inch V2. Other profiles use full
+updates. Set `-experimental-partial=false` to disable regions in portable mode.
 
-With negotiated `-refresh-policy`, normal/urgent defaults are 180s/30s. Urgent
-cannot interrupt BUSY or bypass panel safety. Maintenance full refresh defaults
-to 10 minutes. Optional debounce/max-wait batch scenes on the manager; neither
-overrides device timing. See [refresh policy](refresh-priority.md).
+The receiver enforces a 180-second full-refresh guard and a separate 1-second
+minimum for supported 7.5-inch V2 region updates; urgent requests cannot bypass
+either device limit. Normal/urgent budgets are configurable policy, not periodic
+refreshes. Idle maintenance is disabled by default and can be enabled with a
+positive `-maintenance-interval`. Optional debounce/max-wait batch scenes on the
+manager; neither overrides device timing. See [refresh policy](refresh-priority.md).
 
 - `current`: latest accepted scene revision.
 - `in_flight`: revision currently being delivered, or zero.
@@ -101,14 +103,14 @@ overrides device timing. See [refresh policy](refresh-priority.md).
   base or consecutive-partial limit) and `region-budget` (damage exceeds local
   region limits). This is not invalid HTML and does not stop the manager or
   silently send the rejected target as full. The next accepted submission clears
-  it; maintenance may still refresh the older confirmed image. Without explicit
-  partial configuration the endpoint returns501 before accepting the mutation.
+  it. An endpoint with partial updates disabled returns 501 for an explicit
+  partial request before accepting the mutation.
 
-Candidate-only options require `-screen -refresh-policy -experimental-partial`
-and an800×480 viewport. `-partial-interval` and `-partial-urgent-interval` default
-to1s, `-partial-max-updates` to5, and `-partial-max-bytes` to12000 per old/new
-plane. These are configurable operator budgets, not manufacturer safety limits
-or qualified performance. The byte limit bounds one final damage rectangle;
+The fixed transport requires `-screen -refresh-policy -experimental-partial`
+and an 800×480 viewport to enable regions. `-partial-interval` and
+`-partial-urgent-interval` default to 1 s, `-partial-max-updates` to 5, and
+`-partial-max-bytes` to 12,000 per old/new plane. Operators can apply tighter
+limits. The byte limit bounds one final damage rectangle;
 unrelated edits are composed before damage detection. Auto may choose full;
 explicit partial rejects if its budget or confirmed baseline is unavailable.
 

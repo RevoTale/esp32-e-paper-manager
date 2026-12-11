@@ -21,7 +21,7 @@ do not authorize skips or suppressions here.
 | --- | --- |
 | At most 300 physical lines per owned Go/C/header file | `make format` |
 | At most 60 lines per Go function, complexity at most 10 | pinned golangci-lint, funlen and cyclop |
-| At most 60 lines per native-tested C function | clang-tidy 19 readability-function-size, `make c-size` |
+| At most 60 lines per native-tested C function | clang-tidy 23.1.7 readability-function-size, `make c-size` |
 | Changed executable coverage at least 90% | worktree-covercheck, including untracked implementation |
 | Root Go statement coverage at least 94.6% | `make coverage`, Sep 21 no-decrease baseline |
 | Stable covered blocks across three independent runs | `make coverage`, uncached set-mode profiles compared after sorting |
@@ -31,7 +31,7 @@ do not authorize skips or suppressions here.
 | Race tests, vet and module verification | `make test` |
 | Native receiver tests and Go/C interoperability | `make native interop` |
 | Portable packages compile with TinyGo | `make tinygo`, Pico 2 W test executables |
-| Real ESP32 application builds | `make firmware`, ESP-IDF 5.5.5 |
+| Real ESP32 application builds | `make firmware`, ESP-IDF 6.1.1 |
 | Linux amd64/arm64 manager builds without CGO | `make build` |
 
 Run `make quality` for the complete gate. `QUALITY_BASE_REF` selects the review
@@ -61,7 +61,7 @@ reported as successful.
 
 - [golangci-lint settings](https://golangci-lint.run/docs/linters/configuration/)
 - [Go coverage](https://go.dev/doc/build-cover)
-- [Clang 19 function-size policy](https://releases.llvm.org/19.1.0/tools/clang/tools/extra/docs/clang-tidy/checks/readability/function-size.html)
+- [Clang 23.1.7 function-size policy](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.7/clang-tools-extra/docs/clang-tidy/checks/readability/function-size.rst)
 - [covercheck v0.2.0](https://pkg.go.dev/github.com/dr-dobermann/covercheck@v0.2.0)
 - [TinyGo allocations](https://tinygo.org/docs/concepts/compiler-internals/heap-allocation/)
 

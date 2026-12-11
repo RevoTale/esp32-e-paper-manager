@@ -13,7 +13,7 @@ func TestPreviewStampValidationPrecedesOutput(t *testing.T) {
 		{"-cycle-start", "0001-01-01T00:00:00Z"},
 		{"-cycle-start", syntheticStart, "-timezone", ""},
 		{"-cycle-start", syntheticStart, "-timezone", "Unknown/Zone"},
-		{"-cycle-start", syntheticStart, "-width", "119"},
+		{"-cycle-start", syntheticStart, "-width", "77"},
 		{"-cycle-start", syntheticStart, "-height", "20"},
 		{"-cycle-start", syntheticStart, "-format", "rgba"},
 	} {

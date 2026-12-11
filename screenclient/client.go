@@ -39,8 +39,10 @@ type Client struct {
 	acquiring    acquisition
 	caps         screenwire.Capabilities
 	maxChunk     uint16
+	cooldownMS   uint32
 	pending      streamsession.Transaction
 	baseline     [32]byte
+	baselineID   uint64
 	pendingBytes uint32
 	next         uint64
 	bound        bool
@@ -93,6 +95,7 @@ func (c *Client) Connect(stream io.ReadWriter) (screenwire.Capabilities, error) 
 		return screenwire.Capabilities{}, ErrResync
 	}
 	c.caps = hello.Capabilities
+	c.cooldownMS = hello.Status.CooldownMS
 	if err = c.bind(); err != nil {
 		return screenwire.Capabilities{}, err
 	}

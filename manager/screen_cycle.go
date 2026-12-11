@@ -14,14 +14,17 @@ import (
 	"github.com/RevoTale/esp32-e-paper-manager/renderdiag"
 )
 
+// DefaultMaintenanceInterval is the former default and can be used to opt in
+// to that cadence. A zero ScreenOptions.MaintenanceInterval disables it.
 const DefaultMaintenanceInterval = 600 * time.Second
 
-// ScreenOptions enables full-cycle stamps and maintenance. Now supplies trusted
+// ScreenOptions enables full-cycle stamps and optional maintenance. Now supplies trusted
 // wall time only; scheduling uses elapsed monotonic time, never calendar time.
 type ScreenOptions struct {
 	Partial             *ScreenPartialOptions // Nil preserves full-only behavior; copied at construction.
+	NegotiatedPanel     bool                  // Partial support starts after authenticated geometry.
 	Zone                *time.Location
-	MaintenanceInterval time.Duration // Zero selects 600 seconds; negative rejects.
+	MaintenanceInterval time.Duration // Zero disables; negative rejects.
 	Now                 Clock         // Nil selects time.Now; the caller establishes clock trust.
 }
 
@@ -39,6 +42,8 @@ type reservedScreenRenderer interface {
 
 type screenCycles struct {
 	partialOptions          *ScreenPartialOptions
+	negotiatedPanel         bool
+	panelPartial            bool
 	partial                 bool
 	partials                uint16
 	tracker                 *refreshstamp.Tracker
@@ -71,13 +76,10 @@ func NewScreenWithOptions(renderer ScreenRenderer, size display.Size, policy ren
 	if err != nil {
 		return nil, err
 	}
-	if options.MaintenanceInterval == 0 {
-		options.MaintenanceInterval = DefaultMaintenanceInterval
-	}
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	s.cycles = &screenCycles{tracker: tracker, renderer: reserved, area: area, now: options.Now, interval: options.MaintenanceInterval}
+	s.cycles = &screenCycles{tracker: tracker, negotiatedPanel: options.NegotiatedPanel, renderer: reserved, area: area, now: options.Now, interval: options.MaintenanceInterval}
 	if err := s.configurePartial(options.Partial); err != nil {
 		return nil, err
 	}
@@ -89,7 +91,10 @@ func (s *Screen) prepareDelivery() (ScreenDelivery, error) {
 	if s.cycles == nil {
 		return d, nil
 	}
-	if s.cycles.partialOptions != nil && d.Options.Mode != refreshpolicy.Full {
+	if s.cycles.negotiatedPanel && !s.cycles.panelPartial && d.Options.Mode == refreshpolicy.Partial {
+		return s.rejectPartial(d.Revision, ErrPartialUnavailable)
+	}
+	if s.allowsPartial() && d.Options.Mode != refreshpolicy.Full {
 		return s.prepareRegionDelivery(d)
 	}
 	return s.prepareFullDelivery(d)

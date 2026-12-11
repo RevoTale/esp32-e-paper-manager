@@ -19,12 +19,13 @@ uint8_t ep_screen_begin_region(ep_screen *s, const ep_record *r, uint64_t now) {
     // infer a baseline from controller RAM or retained visible pixels on reboot.
     if (!s->current_image || s->state != 3 || memcmp(s->digest, region.baseline, 32)) return 5;
     uint32_t interval = region.priority ? region.urgent_ms : region.normal_ms;
-    if (now - s->last_refresh < interval) return 6;
+    uint8_t admission = ep_screen_partial_admission(s, region.bytes, interval, now);
+    if (admission) return admission;
     s->region = region; s->region_mode = true;
     s->consumed = s->transaction = r->id; memcpy(s->digest, region.digest, 32);
     s->state = 1; s->pass = s->failure = 0; s->offset = 0; s->current_image = false;
     s->started = s->progress = now;
-    if (mbedtls_sha256_starts(&s->hash, 0) || s->regions.begin(s->sink.context, &s->region)) {
+    if (ep_hash_start(&s->hash) || s->regions.begin(s->sink.context, &s->region)) {
         s->fatal = true; return ep_screen_fail(s, 11);
     }
     return 0;

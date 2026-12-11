@@ -45,21 +45,10 @@ func wifi(args []string, stdin *os.File, out io.Writer, open openSerial) error {
 	return sendWiFi(*port, packet[:], out, open)
 }
 func sendWiFi(port string, packet []byte, out io.Writer, open openSerial) error {
-	device, err := open(port, &serial.Mode{BaudRate: 115200, InitialStatusBits: &serial.ModemOutputBits{}})
-	if err != nil {
+	if err := usbSettingsExchange(port, packet, open, verifyWiFiReply); err != nil {
 		return err
 	}
-	defer func() { _ = device.Close() }()
-	if err = device.SetReadTimeout(500 * time.Millisecond); err != nil {
-		return err
-	}
-	if err = device.ResetInputBuffer(); err != nil {
-		return err
-	}
-	if err = wifiExchange(device, packet[:], time.Now().Add(15*time.Second)); err != nil {
-		return err
-	}
-	_, err = fmt.Fprintln(out, "Wi-Fi saved on the display. Check manager status after reconnect.")
+	_, err := fmt.Fprintln(out, "Wi-Fi saved on the display. Check manager status after reconnect.")
 	return err
 }
 func wifiPassword(stdin *os.File, out io.Writer, piped bool) ([]byte, error) {
@@ -99,6 +88,9 @@ func wifiText(value []byte, minLen, maxLen int) bool {
 	return len(value) >= minLen && len(value) <= maxLen && utf8.Valid(value) && bytes.IndexFunc(value, func(r rune) bool { return r < 32 || r == 127 }) < 0
 }
 func wifiExchange(port io.ReadWriter, q []byte, until time.Time) error {
+	return settingsReceipt(port, q, until, verifyWiFiReply)
+}
+func settingsReceipt(port io.ReadWriter, q []byte, until time.Time, verify func([]byte, []byte) error) error {
 	n, err := port.Write(q)
 	if err != nil {
 		return err
@@ -117,7 +109,7 @@ func wifiExchange(port io.ReadWriter, q []byte, until time.Time) error {
 		}
 		n += got
 	}
-	return verifyWiFiReply(reply[:], q)
+	return verify(reply[:], q)
 }
 func verifyWiFiReply(reply, q []byte) error {
 	if string(reply[:4]) != "EPWA" || subtle.ConstantTimeCompare(reply[4:20], q[4:20]) != 1 ||

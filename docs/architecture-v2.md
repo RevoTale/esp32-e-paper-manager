@@ -26,8 +26,9 @@ The display-list contract enters through USB CDC or the outbound device link.
 USB is the default and has priority. Network rendering can be cancelled before
 refresh; an active physical refresh is never interrupted.
 
-The firmware owns one 48,000-byte framebuffer. Display-list parsing,
-rasterization, bitmap input, and dirty-region workspaces are statically bounded.
+The firmware retains one packed canonical dashboard frame, sized to the selected
+profile (up to 81,600 bytes for the catalogued 960×680 panel). Display-list
+parsing, rasterization, bitmap input, and dirty-region workspaces are statically bounded.
 The timestamp is manager/host-created and rendered in a reserved bottom-right
 rectangle that page content cannot use.
 
@@ -45,7 +46,8 @@ rectangle that page content cannot use.
   Pico-side validation/rasterization.
 - `display`, `devicebootstrap`, `htmlruntime`: reusable display contract and
   refresh scheduler.
-- `panel`: exact Waveshare 7.5-inch V2 full-refresh/deep-sleep adapter.
+- `panel`: Rev3 monochrome profile selection and model-specific full-refresh
+  drivers; the qualified 7.5-inch V2 profile also supports bounded region updates.
 - `deviceusb`: USB HTML/provisioning record multiplexer.
 - `provision`: USB-only atomic credential journal.
 - `manager`, `managerclient`: trusted HTTPS control plane.

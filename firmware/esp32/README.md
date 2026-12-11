@@ -1,4 +1,4 @@
-# ESP32 receiver — 7.5-inch V2
+# ESP32 receiver — Waveshare monochrome profiles
 
 Status: extracted integrated firmware. The source prototype's **first USB and
 encrypted Wi-Fi frames were visually confirmed on 2026-09-20**.
@@ -11,15 +11,20 @@ in the original repository remain unchanged.
 ## Target and architecture
 
 - Waveshare e-Paper ESP32 Driver Board Rev3, original ESP32-WROOM-32E,
-  physical4MiB flash; the previously identified 7.5 V2 monochrome800×480 panel.
-- Accepted switch checkpoint: A / ON. Do not apply this profile to the
-  1.54-inch tri-colour or 2.13-inch V4 panel.
-- ESP-IDF5.5.5 C receiver, under the user's C/WPA2 exception. Go renderer,
+  physical 4 MiB flash; select a catalogued monochrome model and revision that
+  is compatible with this board. The profile matrix records exact models and
+  unresolved hardware qualification.
+- Only the 7.5-inch V2 profile has project evidence of visible output on Rev3.
+  Do not infer compatibility from panel size; color models and unlisted panels
+  are outside the supported catalog.
+- ESP-IDF6.1.1 C receiver, under the user's C/WPA2 exception. Go renderer,
   manager, provisioning and USB tools remain Go. This is not a TinyGo binary.
 - HTML/inline CSS, fonts, images, composition, clipping, timestamp and damage
   remain server responsibilities. ESP32 receives bounded EPS2 pixel records,
-  never HTML, CSS or a browser runtime. Current device profile advertises full
-  raw frames only; it does not promise partial refresh or compressed payloads.
+  never HTML, CSS or a browser runtime. Each selected profile advertises its
+  native geometry and refresh modes. Only the qualified 7.5-inch V2 supports
+  bounded region updates; other catalogued profiles currently use full updates.
+  See [the profile matrix](../../docs/monochrome-profiles.md).
 
 | Component | Responsibility |
 | --- | --- |
@@ -28,22 +33,21 @@ in the original repository remain unchanged.
 | `core/secure*`, `wire` | Existing Go EPN2 authentication/AES-GCM and bounded EPS2 records |
 | `core/screen*` | Lease, transaction, digest, ordering, commit/reconciliation, cooldown |
 | `core/owner*` | One hardware owner; USB priority, retired connection rejection |
-| `core/panel75*` | Exact panel initialization, planes, BUSY waits, refresh, sleep, diagnostics |
+| `core/panel*` | Profile dispatch and model-specific initialization, BUSY waits, refresh, sleep, diagnostics |
 | `platform` | ESP-IDF flash, UART, SPI/GPIO, Wi-Fi, socket I/O and task queues |
 | `main/runtime` | Serializes all storage/panel mutations and routes replies |
 
-The negotiated profile is800×480, stride100, two48000-byte passes, maximum
-chunk1000, legacy full-refresh interval180seconds (including startup).
-The new software candidate advertises configurable refresh policy; upgrade
-the Go manager and USB tools with it. `-refresh-policy` enables a separately
-bounded urgent lane, not partial refresh or BUSY bypass. Default normal180s /
-urgent30s are operator policies; shorter intervals are not manufacturer safety
-guarantees. See [the contract](../../docs/refresh-priority.md).
-The same logical1-bit bitmap is sent twice: old-plane bytes are inverted for
-command0x10; new-plane bytes are unchanged for0x13. A64-byte scratch buffer
-matches original ESP32 non-DMA SPI limits; no additional48000-byte framebuffer
-is allocated. This trades additional wire bytes for bounded MCU RAM, not a
-measured energy improvement.
+The selected profile sets native width, height, plane passes and timing limits.
+The manager sends a bounded EPS2 pixel stream. The receiver retains one packed
+canonical dashboard frame in RAM (up to 81,600 bytes for the catalogued
+960×680 profile); panel uploads use a separate 64-byte SPI scratch buffer.
+The 7.5-inch V2 driver sends the logical 1-bit bitmap in two passes: old-plane
+bytes are inverted for command `0x10`, and new-plane bytes are unchanged for
+`0x13`. See [the profile matrix](../../docs/monochrome-profiles.md) and
+[refresh contract](../../docs/refresh-priority.md). A 180-second full-refresh
+guard and the profile's panel limits remain enforced; supported 7.5-inch V2
+region updates have a separate 1-second minimum. Idle periodic maintenance is
+disabled by default.
 
 ## Safety and ownership
 
@@ -104,10 +108,12 @@ Application/bootloader logs and panic dumps are disabled to protect the binary
 UART channel and avoid secret-bearing register/memory dumps. ROM boot messages
 may still appear before the app starts.
 
-Wi-Fi uses modem power saving, no heartbeat frames. Reconnect backoff1–64s
-plus jitter avoids hot loops. Socket I/O polls cancellation every25ms; USB runs
-on a separate task. DNS uses the SDK's finite retry policy and is not immediately
-cancellable; the10s TCP connect budget starts after DNS, not before it.
+Wi-Fi uses modem power saving. The manager sends authenticated idle checks;
+the receiver's 65-second silence window lets it detect a lost manager session
+and update the offline indicator once. Reconnect backoff 1–64s plus jitter
+avoids hot loops. Socket I/O polls cancellation every 25ms; USB runs on a
+separate task. DNS uses the SDK's finite retry policy and is not immediately
+cancellable; the 10-second TCP connect budget starts after DNS, not before it.
 
 ## Build and verify
 
@@ -117,7 +123,7 @@ From the standalone repository root inside its already-running Dev Container:
 make firmware interop
 ```
 
-SDK pinned to `b774170ff46c393eeb5e495ea37936038d3f4f4f`; use project Dockerfile,
+SDK pinned to `051e4c4eb20346e043cdd47bc388fde75ff8af63`; use project Dockerfile,
 not an unpinned system SDK. Build host tools from the repository root
 with normal `go build`; cross-compile macOS binaries **inside the container**:
 
@@ -138,6 +144,8 @@ panel analogue waveforms or visible pixels.
 | `0x1000` | `build-release/bootloader/bootloader.bin` |
 | `0x8000` | `build-release/partition_table/partition-table.bin` |
 | `0x10000` | `build-release/epaper_receiver.bin` |
+| `0x3f0000..0x3f0fff` | Private bootstrap sector supplied by the personalized kit |
+| `0x3f1000..0x3f1fff` | Selected panel profile sector |
 | `0x3fc000..0x3fffff` | Protected credentials/epochs, **not a flash input** |
 
 Use the generated ESP-IDF `flash_args` for the exact build. Official esptool
@@ -271,9 +279,9 @@ silently expose untrusted HTML rendering publicly. USB manager mode accepts
 
 - [Board Rev3 schematic](https://files.waveshare.com/wiki/E-Paper-ESP32-Driver-Board/E-Paper_ESP32_Driver_Board_V3.pdf).
 - [Pinned exact panel lifecycle](https://github.com/waveshareteam/Pico_ePaper_Code/blob/c9bcd84db5adf5f085353649a8a5c31492bc5fb8/c/lib/e-Paper/EPD_7in5_V2.c).
-- [ESP-IDF partition API](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/storage/partition.html),
-  [SPI master](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/peripherals/spi_master.html),
-  [Wi-Fi](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/network/esp_wifi.html).
+- [ESP-IDF partition API](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32/api-reference/storage/partition.html),
+  [SPI master](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32/api-reference/peripherals/spi_master.html),
+  [Wi-Fi](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32/api-reference/network/esp_wifi.html).
 - [esptool boot/reset behavior](https://docs.espressif.com/projects/esptool/en/latest/esp32/advanced-topics/boot-mode-selection.html),
   [flash command](https://docs.espressif.com/projects/esptool/en/latest/esp32/esptool/basic-commands.html).
 - [Go serial initial modem-bit caveat](https://pkg.go.dev/go.bug.st/serial#Mode).

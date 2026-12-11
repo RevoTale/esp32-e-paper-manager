@@ -33,6 +33,9 @@ static void successful_lifecycle(void) {
     ep_sink sink = fresh(); uint8_t byte = 0;
     assert(!ep_display_recovery_required());
     assert(sink.begin(sink.context) == 0 && ep_display_recovery_required());
+    reason = ESP_RST_POWERON; // Live guard checks must not clear a newly staged transaction.
+    assert(ep_display_guard_active());
+    reason = ESP_RST_SW;
     assert(sink.write(sink.context, 0, 0, &byte, 1) == 0);
     assert(sink.commit(sink.context) == 0 && !ep_display_recovery_required());
     assert(begins == 1 && commits == 1 && aborts == 0);
