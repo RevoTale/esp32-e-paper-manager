@@ -27,7 +27,7 @@ func partialFixture(t *testing.T) (*Screen, *cycleClock) {
 		return frame, nil, err
 	}}
 	s, err := NewScreenWithOptions(renderer, display.Size{Width: 200, Height: 40}, renderbatch.Policy{}, ScreenOptions{
-		Zone: time.UTC, Now: func() time.Time { return c.wall },
+		Zone: time.UTC, Now: func() time.Time { return c.wall }, MaintenanceInterval: DefaultMaintenanceInterval,
 		Partial: &ScreenPartialOptions{Rules: screendelivery.RegionRules{MinWidth: 16, MinHeight: 2, MaxBytes: 100}, MaxConsecutive: 2},
 	})
 	if err != nil {
@@ -127,15 +127,26 @@ func TestPartialCountForcesFullCycle(t *testing.T) {
 	}
 }
 
-func TestExplicitFullRefreshDoesNotSuppressIdenticalPixels(t *testing.T) {
+func TestRefreshModeDoesNotRepaintIdenticalPixels(t *testing.T) {
 	s, c := partialFixture(t)
 	submitCycle(t, s, c, "A")
 	confirmCycle(t, s, nextCycle(t, s, c))
-	c.advance(time.Minute)
-	submitCycle(t, s, c, "A")
+	first := *s.Status().FullRefresh
+	for _, mode := range []refreshpolicy.Mode{refreshpolicy.Auto, refreshpolicy.Full, refreshpolicy.Partial} {
+		c.advance(time.Minute)
+		submitCycle(t, s, c, "A")
+		s.options.Mode = mode
+		if d := nextCycle(t, s, c); d.Revision != 0 {
+			t.Fatal(mode, d)
+		}
+		status := s.Status()
+		if status.Confirmed != status.Current || status.Delivered != 1 || *status.FullRefresh != first {
+			t.Fatal(mode, status)
+		}
+	}
+	submitCycle(t, s, c, "B")
 	s.options.Mode = refreshpolicy.Full
-	d := nextCycle(t, s, c)
-	if d.Revision == 0 || d.Region != nil || d.Options.Mode != refreshpolicy.Full {
+	if d := nextCycle(t, s, c); d.Revision != 5 || d.Region != nil || d.Options.Mode != refreshpolicy.Full {
 		t.Fatal(d)
 	}
 }

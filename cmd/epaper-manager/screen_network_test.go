@@ -22,12 +22,12 @@ func wifiArgs() []string {
 
 func TestWiFiScreenRequiresExplicitEnrollmentAndOneTransport(t *testing.T) {
 	c, err := parseConfig(wifiArgs())
-	if err != nil || c.screen.transport != "wifi" || c.screen.maintenance != 10*time.Minute {
+	if err != nil || c.screen.transport != "wifi" || c.screen.maintenance != 0 {
 		t.Fatal(c, err)
 	}
 	for _, extra := range [][]string{
 		{"-enrollment", ""}, {"-serial", "port"}, {"-usb-worker", "worker"},
-		{"-screen-transport", "auto"}, {"-maintenance-interval", "0"}, {"-timezone", "invalid/zone"},
+		{"-screen-transport", "auto"}, {"-maintenance-interval", "-1s"}, {"-timezone", "invalid/zone"},
 	} {
 		if _, err = parseConfig(append(wifiArgs(), extra...)); err == nil {
 			t.Fatal(extra)

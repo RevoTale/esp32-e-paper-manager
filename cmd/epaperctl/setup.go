@@ -18,9 +18,10 @@ import (
 
 type setupActions struct {
 	ports func() ([]string, error)
-	flash func(string, func(string) error) error
+	flash func(string, string, func(string) error) error
 	wifi  func(string, string) error
 	check func(string) error
+	panel func(string, string) error
 }
 
 func terminalSetup(out io.Writer) error {
@@ -50,8 +51,9 @@ func configuredActions(pkg string, input *os.File, out io.Writer, invoke func([]
 	}
 	return setupActions{
 		ports: serial.GetPortsList,
-		flash: func(port string, confirm func(string) error) error {
-			return install([]string{"-port", port, pkg}, out, invoke, confirm, check)
+		panel: func(port, name string) error { return savePanel(port, name, out, open) },
+		flash: func(port, model string, confirm func(string) error) error {
+			return install([]string{"-port", port, "-panel", model, pkg}, out, invoke, confirm, check)
 		},
 		wifi: func(port, ssid string) error {
 			return wifi([]string{"-port", port, "-ssid", ssid}, input, out, serial.Open)
@@ -111,12 +113,12 @@ func (c console) selectPort(ports []string) (string, error) {
 
 func setup(input io.Reader, out io.Writer, a setupActions) error {
 	c := console{bufio.NewReader(input), out}
-	mode, err := c.ask("[1] Set up display  [2] Change Wi-Fi only\nChoose: ")
+	mode, err := c.ask("[1] Set up display  [2] Change Wi-Fi only  [3] Change panel only\nChoose: ")
 	if err != nil {
 		return err
 	}
-	if mode != "1" && mode != "2" {
-		return errors.New("choose 1 or 2")
+	if mode != "1" && mode != "2" && mode != "3" {
+		return errors.New("choose 1, 2 or 3")
 	}
 	ports, err := a.ports()
 	if err != nil {
@@ -126,8 +128,18 @@ func setup(input io.Reader, out io.Writer, a setupActions) error {
 	if err != nil {
 		return err
 	}
-	if mode == "1" {
-		if err = c.confirmFlash(port, a.flash); err != nil {
+	return c.configureDisplay(a, mode, port)
+}
+func (c console) configureDisplay(a setupActions, mode, port string) error {
+	if mode != "2" {
+		model, err := c.selectPanel()
+		if err != nil {
+			return err
+		}
+		if mode == "3" {
+			return a.panel(port, model)
+		}
+		if err = c.confirmFlash(port, func(port string, confirm func(string) error) error { return a.flash(port, model, confirm) }); err != nil {
 			return err
 		}
 	}
@@ -135,7 +147,7 @@ func setup(input io.Reader, out io.Writer, a setupActions) error {
 	if err != nil {
 		return err
 	}
-	if err = a.wifi(port, ssid); err != nil {
+	if err := a.wifi(port, ssid); err != nil {
 		return err
 	}
 	return a.check(port)

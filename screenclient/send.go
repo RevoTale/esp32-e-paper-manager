@@ -51,7 +51,6 @@ func (c *Client) prepare(frame display.Frame) error {
 	}
 	c.next++
 	c.pending = streamsession.Transaction{Lease: c.lease, ID: c.next, Digest: sha256.Sum256(frame.Bytes())}
-	c.baseline = [32]byte{}
 	c.pendingBytes = uint32(len(frame.Bytes()))
 	return nil
 }

@@ -23,4 +23,6 @@ build/runtime-firmware/*
 !build/runtime-firmware/firmware.bin
 
 !internal/adminserver/index.html
-!build/runtime-firmware/epaperctl-*.zip
+!build/runtime-firmware/KIT_SHA256SUMS
+!internal/panelcatalog/catalog.def
+!build/runtime-firmware/WAVESHARE-NOTICE

@@ -16,11 +16,15 @@ HTTP metadata on PUT/PATCH, not HTML properties:
   BUSY, invalid staging, digest validation, a failed panel, or reconciliation
   after an unknown result. It must have a separate configurable rate budget.
 - Full/partial is independent of urgency. Auto chooses a supported mode;
-  explicit unsupported partial fails, never silently becomes full. The current
-  ESP32 7.5 V2 adapter supports full only.
-- 180 seconds remains the conservative normal default, not a claim of an
-  absolute physical limit. A shorter policy is an explicit operator override,
-  not a manufacturer-backed safety guarantee. Source: Waveshare
+  explicit unsupported partial fails, never silently becomes full. The selected
+  profile advertises its modes: the qualified 7.5-inch V2 supports bounded
+  regions; other catalogued profiles currently use full updates. See the
+  [profile matrix](monochrome-profiles.md).
+- A 180-second full-refresh guard remains enforced by the receiver, including
+  for urgent requests. Normal/urgent policy intervals are operator budgets,
+  not a default periodic-refresh schedule or manufacturer-backed safety
+  guarantee. The qualified 7.5-inch V2 region mode has a separate 1-second
+  minimum. Source: Waveshare
   https://www.waveshare.com/wiki/7.5inch_e-Paper_HAT_Manual
 - Freshly connected legacy firmware cannot silently ignore urgent metadata.
   Negotiate support before sending the new transaction form. Preserve the
@@ -37,7 +41,8 @@ Implementation order / acceptance gates:
 
 This explicitly supersedes historical wording that all refresh cadence is an
 unconditional firmware prohibition. Electrical/controller safety and quality
-constraints remain unchanged. No partial waveform is enabled by this decision.
+constraints remain unchanged. This policy adds no panel waveform; region updates
+remain limited to the separately qualified 7.5-inch V2 profile.
 
 ## Operator configuration and behavior
 
@@ -55,8 +60,10 @@ without this flag retain the legacy behavior, including Pico compatibility.
   successful completion, urgent uses its own budget measured from completion.
 - An unchanged bitmap remains a no-op. `full` selects the physical mode; it
   does not mean refresh identical pixels or retry an unknown transaction.
-- Periodic maintenance and recovery are normal full cycles. The timestamp
-  remains the full-cycle timestamp, not the time a request was accepted.
+- Recovery and explicitly enabled periodic maintenance use normal full cycles.
+  Idle periodic maintenance is disabled by default; configure a positive
+  `-maintenance-interval` to enable it. The timestamp records a confirmed full
+  dashboard cycle, not an indicator change.
 
 For example, add `X-Update-Priority: urgent` and `X-Refresh-Mode: full` to an
 otherwise unchanged authenticated conditional PUT/PATCH. Do not put urgency
@@ -77,8 +84,9 @@ or partial-refresh capability is inferred from passing host tests.
 priority at byte32 (`0 normal`, `1 urgent`), mode at33 (`0 auto`, `1 partial`,
 `2 full`), zero reserved bytes34–35, normal interval at36–39 and urgent interval
 at40–43 (little-endian uint32 milliseconds). The MCU validates everything
-before staging. This full-only adapter rejects partial. Commit/Query retain
-the original digest and transaction ID; consumed IDs never trigger a new frame.
+before staging. The selected profile rejects unsupported partial mode.
+Commit/Query retain the original digest and transaction ID; consumed IDs never
+trigger a new frame.
 The extension adds 12 bytes per transaction, no additional pixel storage.
 
 **Upgrade manager and USB host tools together with the firmware.** Old Go

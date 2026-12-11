@@ -6,7 +6,7 @@ typedef struct {
     void *context;
     int (*spi)(void *, const uint8_t *, size_t);
     int (*pin)(void *, ep_panel_pin, bool);
-    int (*busy)(void *); // 1 ready, 0 busy, negative error.
+    int (*busy)(void *); // Raw GPIO level, negative on error; readiness is panel-specific.
     uint64_t (*now_us)(void *);
     void (*delay_us)(void *, uint32_t);
 } ep_panel_io;
@@ -26,6 +26,7 @@ ep_sink ep_panel75_create(ep_panel75 *, ep_panel_io);
 ep_region_sink ep_panel75_regions(void);
 int ep_panel75_start(ep_panel75 *);
 int ep_panel_command(ep_panel75 *, uint8_t, const uint8_t *, size_t);
+int ep_panel_send_command(ep_panel75 *, uint8_t command);
 int ep_panel_data(ep_panel75 *, const uint8_t *, size_t);
 int ep_panel_ready(ep_panel75 *, uint32_t budget_us);
 int ep_panel_sleep(ep_panel75 *);

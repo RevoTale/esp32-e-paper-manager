@@ -1,14 +1,18 @@
 # ESP32 e-paper manager
 
-Show a task list or HTML dashboard on a Waveshare ESP32 Rev3 with the black-and-white 7.5-inch V2 display. Your manager runs in Docker. The screen connects to it over Wi-Fi.
+Show a task list or HTML dashboard on a Waveshare ESP32 Rev3 with a supported monochrome Waveshare panel. Your manager runs in Docker. The screen connects to it over Wi-Fi.
 
 ## Set up your screen
 
 1. Start the [Compose service](compose.yaml) with a private `EPAPER_ADMIN_PASSWORD`. Open the admin page, sign in as `admin`, and enter the address the screen can reach.
 2. Add your display. Choose your computer's platform and download **one private setup ZIP**. Extract it and connect the ESP32 with a USB data cable.
 3. Open a terminal in the extracted folder. Run **`./epaperctl setup`** on macOS or Linux, or **`.\epaperctl.exe setup`** in Windows PowerShell. The official Espressif flasher is included.
-4. Choose **1**, pick the port for your ESP32 and confirm. If the kit and the saved binding differ, review the displayed identities and confirm the switch. Then enter the Wi-Fi name and password. The password stays local and is sent to the board over USB.
+4. Choose **1**, pick the USB port and select the exact panel model and revision printed on its label. If the kit and the saved binding differ, review the displayed identities and confirm the switch. Then enter the Wi-Fi name and password. The password stays local and is sent to the board over USB.
 5. Wait for **Authenticated manager connection confirmed**. The web admin shows the confirmed frame number once your first dashboard arrives.
+
+A healthy, unchanged dashboard can stay on screen for days. The manager checks the connection independently of refresh. A confirmed outage adds an offline indicator to the last dashboard. See the [panel catalog and hardware verification status](docs/monochrome-profiles.md).
+
+**Changing panels?** Use USB setup option **3** to save the new model without reinstalling firmware or Wi-Fi credentials. Power down before connecting the replacement panel and check its Rev3 selector setting.
 
 **Moving the screen?** Connect USB, run the same command and choose **2**. This changes only Wi-Fi. Keep the ZIP private and enroll within 24 hours. For phone setup, save the optional setup card in the admin page.
 

@@ -24,6 +24,7 @@ typedef struct {
 static network net;
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 static atomic_uint health;
+static atomic_bool bound;
 // Detail is independent of the frozen EPS2 health record.
 static atomic_uchar phase, previous_failure;
 static void step(uint8_t n) { atomic_store(&phase, n); }
@@ -86,6 +87,9 @@ static bool blocked(void) {
     taskENTER_CRITICAL(&lock); bool value = net.blocked; taskEXIT_CRITICAL(&lock);
     return value;
 }
+bool ep_network_authenticated(void) {
+    return atomic_load(&bound) && (atomic_load(&health) & 255U) == 5 && ep_radio_online();
+}
 static const char *pin;
 static bool read_bytes(int fd, void *p, size_t n, int64_t deadline, uint64_t connection) {
     return pin ? ep_tls_transfer(fd, p, n, deadline, connection, false) : ep_net_read(fd, p, n, deadline, connection);
@@ -131,8 +135,9 @@ static bool authenticate(int fd, uint64_t connection, ep_secure *session) {
 }
 static bool exchange(int fd, uint64_t connection, ep_secure *session) {
     uint8_t envelope[EP_RECORD + 32]; ep_message request = {.connection = connection}, reply;
-    // Idle authenticated sockets need no polling traffic or periodic frame replay.
-    if (!read_bytes(fd, envelope, 1, INT64_MAX, connection)) return false;
+    // The manager's authenticated check runs every 20 seconds when idle. The
+    // 65-second window starts after each reply, including a long panel commit.
+    if (!read_bytes(fd, envelope, 1, esp_timer_get_time() + 65000000, connection)) return false;
     int64_t deadline = esp_timer_get_time() + 5000000;
     if (!read_bytes(fd, envelope + 1, 15, deadline, connection)) return false;
     size_t plain_size = (size_t)envelope[8] * 256 + envelope[9], received;
@@ -144,8 +149,11 @@ static bool exchange(int fd, uint64_t connection, ep_secure *session) {
     request.size = (uint16_t)received;
     if (!ep_channel_exchange(net.channel, &request, &reply) || !ep_network_live(connection)) return false;
     size_t written;
-    return ep_secure_seal(session, reply.bytes, reply.size, envelope, sizeof envelope, &written) &&
+    bool sent = ep_secure_seal(session, reply.bytes, reply.size, envelope, sizeof envelope, &written) &&
         write_bytes(fd, envelope, written, esp_timer_get_time() + 5000000, connection);
+    if (sent && record.kind == 3 && reply.size >= EP_HEADER + 2 && !reply.bytes[EP_HEADER + 1])
+        atomic_store(&bound, true);
+    return sent;
 }
 static int64_t run_connection(const char *host, const char *port, uint64_t connection) {
     state(3); step(2);
@@ -161,6 +169,8 @@ static int64_t run_connection(const char *host, const char *port, uint64_t conne
         state(5);
         int64_t started = esp_timer_get_time();
         while (exchange(fd, connection, &session)) {}
+        atomic_store(&bound, false);
+        state(6);
         authenticated_us = esp_timer_get_time() - started;
     }
     ep_secure_free(&session);

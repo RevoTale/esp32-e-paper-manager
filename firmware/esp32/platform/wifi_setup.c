@@ -6,7 +6,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
-#include "mbedtls/md.h"
+#include "crypto.h"
 #include "mbedtls/platform_util.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -56,7 +56,7 @@ static esp_err_t submit(httpd_req_t *req) {
 static bool ap_config(const uint8_t *config, const uint8_t *ap_secret, wifi_config_t *wifi) {
     uint8_t digest[32]; const char label[] = "epaper/mobile-ap/v1";
     if (ap_secret) memcpy(digest, ap_secret, 16);
-    else if (mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256),config+40,32,
+    else if (ep_hmac(config+40,
                         (const uint8_t *)label,sizeof label-1,digest)) return false;
     snprintf((char *)wifi->ap.ssid,sizeof wifi->ap.ssid,"Epaper-%02x%02x%02x",config[24],config[25],config[26]);
     for (unsigned i=0;i<16;i++) snprintf((char *)wifi->ap.password+2*i,3,"%02x",digest[i]);

@@ -17,19 +17,19 @@ func TestTerminalSetup(t *testing.T) {
 		keys, want string
 		fail       bool
 	}{
-		{"1\n1\ny\nHome WiFi\n", "flash wifi check", false},
+		{"1\n1\n7.5-v2\ny\nHome WiFi\n", "flash wifi check", false},
 		{"2\n1\nHome WiFi\n", "wifi check", false},
-		{"1\n1\nN\n", "", true}, {"3\n", "", true}, {"1\n9\n", "", true},
+		{"1\n1\n7.5-v2\nN\n", "", true}, {"3\n", "", true}, {"3\n1\n2.13-d\n", "panel", false}, {"3\n1\ninvalid\n", "", true}, {"1\n9\n", "", true},
 		{"", "", true}, {"1\n", "", true}, {"1\n1\n", "", true}, {"2\n1\n", "", true},
 	} {
 		var calls []string
-		a := setupActions{func() ([]string, error) { return []string{"invalid", "COM4"}, nil }, func(p string, _ func(string) error) error { calls = append(calls, "flash"); return nil }, func(p, s string) error {
+		a := setupActions{func() ([]string, error) { return []string{"invalid", "COM4"}, nil }, func(p, model string, _ func(string) error) error { calls = append(calls, "flash"); return nil }, func(p, s string) error {
 			if p != "COM4" || s != "Home WiFi" {
 				t.Fatal(p, s)
 			}
 			calls = append(calls, "wifi")
 			return nil
-		}, func(p string) error { calls = append(calls, "check"); return nil }}
+		}, func(p string) error { calls = append(calls, "check"); return nil }, func(p, m string) error { calls = append(calls, "panel"); return nil }}
 		err := setup(strings.NewReader(test.keys), io.Discard, a)
 		if (err != nil) != test.fail || strings.Join(calls, " ") != test.want {
 			t.Fatal(test, err, calls)
@@ -50,12 +50,12 @@ func TestTerminalFailures(t *testing.T) {
 				return nil, nil
 			}
 			return []string{"COM1"}, check("list")
-		}, func(string, func(string) error) error { return check("flash") }, func(string, string) error { return check("wifi") }, func(string) error { return check("check") }}
+		}, func(string, string, func(string) error) error { return check("flash") }, func(string, string) error { return check("wifi") }, func(string) error { return check("check") }, nil}
 		out := io.Writer(io.Discard)
 		if n, ok := map[string]int{"menu": 0, "ports": 1, "prompt": 2, "written": 4}[stage]; ok {
 			out = &brokenMenu{remaining: n}
 		}
-		if err := setup(strings.NewReader("1\n1\ny\nnet\n"), out, a); err == nil {
+		if err := setup(strings.NewReader("1\n1\n7.5-v2\ny\nnet\n"), out, a); err == nil {
 			t.Fatal(stage)
 		}
 	}
@@ -113,13 +113,13 @@ func TestSetupEntrypointAndBundledTools(t *testing.T) {
 	old := os.Stdin
 	os.Stdin = passwordInput(t, "cancel\n")
 	defer func() { os.Stdin = old }()
-	if err := run([]string{"setup"}, os.Getenv, io.Discard); err == nil || err.Error() != "choose 1 or 2" {
+	if err := run([]string{"setup"}, os.Getenv, io.Discard); err == nil || err.Error() != "choose 1, 2 or 3" {
 		t.Fatal(err)
 	}
 	base := filepath.Dir(sampleArchive(t))
 	for _, platform := range []string{"windows", "linux"} {
 		a := kitActions(base, platform, os.Stdin, io.Discard)
-		if err := a.flash("COM3", nil); !errors.Is(err, os.ErrNotExist) {
+		if err := a.flash("COM3", "7.5-v2", nil); !errors.Is(err, os.ErrNotExist) {
 			t.Fatal(err)
 		}
 		if err := a.wifi("COM3", "local"); err == nil {

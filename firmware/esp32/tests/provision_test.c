@@ -1,5 +1,6 @@
 #include "provision.h"
 #include "wifi_usb.h"
+#include "panel_select.h"
 #include <assert.h>
 #include <string.h>
 
@@ -37,7 +38,21 @@ static void usb_wifi(const ep_flash *io, const uint8_t seed[512]) {
     assert(!ep_wifi_usb_valid(q));
 }
 
+static void panel_select(void) {
+    uint8_t q[EP_PANEL_REQUEST] = {'E','P','P','1',9}, ack[EP_PANEL_REPLY];
+    ep_put_be32(q+20,24);
+    ep_put_be32(q+24,ep_crc32(q,24));
+    assert(ep_panel_request_valid(q));
+    ep_panel_receipt(q,true,ack);
+    assert(!memcmp(ack,"EPPA",4) && !memcmp(q+4,ack+4,20));
+    assert(ep_crc32(ack,24) == ep_be32(ack+24));
+    ep_panel_receipt(q,false,ack);
+    assert(!memcmp(ack,"EPPE",4) && ep_crc32(ack,24)==ep_be32(ack+24));
+    q[20]^=1;
+    assert(!ep_panel_request_valid(q));
+}
 int main(void) {
+    panel_select();
     ep_flash io = {NULL, read_data, write_data, erase_data};
     uint8_t request[512] = {0}, reply[512], config[512]; uint64_t generation;
     memset(flash, 255, sizeof flash);

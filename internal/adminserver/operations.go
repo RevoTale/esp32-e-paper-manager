@@ -15,8 +15,9 @@ type LinkStats struct {
 }
 
 type Operations struct {
-	Stats  func([16]byte) LinkStats
-	Remove func([16]byte) error
+	Stats   func([16]byte) LinkStats
+	Remove  func([16]byte) error
+	OpenKit openKitFunc
 }
 
 func (o Operations) remove(w http.ResponseWriter, r *http.Request) {

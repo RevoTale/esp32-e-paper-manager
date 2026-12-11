@@ -1,6 +1,6 @@
 #include "region.h"
 #include "bytes.h"
-#include "mbedtls/sha256.h"
+#include "crypto.h"
 #include <assert.h>
 #include <string.h>
 
@@ -9,7 +9,7 @@ static void seal(uint8_t payload[EP_REGION_SIZE]) {
     uint8_t input[sizeof prefix + EP_REGION_SIZE - 32];
     memcpy(input, prefix, sizeof prefix);
     memcpy(input + sizeof prefix, payload + 32, EP_REGION_SIZE - 32);
-    assert(!mbedtls_sha256(input, sizeof input, payload, 0));
+    assert(!ep_sha256(input, sizeof input, payload));
 }
 
 static void fixture(uint8_t payload[EP_REGION_SIZE]) {

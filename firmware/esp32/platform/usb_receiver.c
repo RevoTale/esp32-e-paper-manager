@@ -3,6 +3,7 @@
 #include "radio.h"
 #include "network_state.h"
 #include "wifi_usb.h"
+#include "panel_select.h"
 #include "provision.h"
 #include "esp_timer.h"
 #include "esp_system.h"
@@ -14,6 +15,10 @@ static bool read_record(ep_message *m) {
     int64_t deadline = esp_timer_get_time() + 5000000;
     if (!ep_uart_read(m->bytes + 1, 3, deadline)) return false;
     if (!memcmp(m->bytes, "EPST", 4) || !memcmp(m->bytes, "EPDG", 4)) { m->size = 4; return true; }
+    if (!memcmp(m->bytes, "EPP1", 4)) {
+        m->size = EP_PANEL_REQUEST;
+        return ep_uart_read(m->bytes+4, EP_PANEL_REQUEST-4, deadline) && ep_panel_request_valid(m->bytes);
+    }
     if (!memcmp(m->bytes, "EPW1", 4)) {
         m->size = EP_WIFI_REQUEST;
         return ep_uart_read(m->bytes+4,EP_WIFI_REQUEST-4,deadline) && ep_wifi_usb_valid(m->bytes);

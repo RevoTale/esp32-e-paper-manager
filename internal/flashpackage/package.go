@@ -40,6 +40,9 @@ func Write(out io.Writer, directory string, record bootstrap.Record) error {
 		return err
 	}
 	z := zip.NewWriter(out)
+	if err := includeNotice(z, directory); err != nil {
+		return err
+	}
 	for _, spec := range layout {
 		data := raw
 		if spec.name != "bootstrap.bin" {
@@ -57,6 +60,17 @@ func Write(out io.Writer, directory string, record bootstrap.Record) error {
 		}
 	}
 	return z.Close()
+}
+
+func includeNotice(z *zip.Writer, dir string) error {
+	notice, err := os.ReadFile(filepath.Join(dir, "WAVESHARE-NOTICE"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	} // Legacy release directories.
+	if err != nil {
+		return err
+	}
+	return z.SetComment(string(notice))
 }
 
 func readBinary(dir string, spec limit) ([]byte, error) {

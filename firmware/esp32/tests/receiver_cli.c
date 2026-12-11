@@ -82,7 +82,7 @@ int main(int argc, char **argv) {
         }
         if (fwrite(reply, 1, size, stdout) != size || fflush(stdout)) return 8;
     }
-    ep_screen_disconnect(&screen); mbedtls_sha256_free(&screen.hash);
+    ep_screen_disconnect(&screen); assert(psa_hash_abort(&screen.hash) == PSA_SUCCESS);
     unsigned expected_bytes = region_mode ? 48004 : 96000;
     if (refreshes) assert(refreshes == 2 && plane_bytes[0] == expected_bytes && plane_bytes[1] == expected_bytes);
     return 0;

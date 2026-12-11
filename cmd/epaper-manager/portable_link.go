@@ -29,8 +29,11 @@ type meteredConn struct {
 }
 
 func (c *meteredConn) Close() error {
-	err := c.Conn.Close()
-	c.once.Do(func() { slog.Info("device session closed", "device", hex.EncodeToString(c.id[:])) })
+	var err error
+	c.once.Do(func() {
+		err = c.Conn.Close()
+		slog.Info("device session closed", "device", hex.EncodeToString(c.id[:]), "error", err)
+	})
 	return err
 }
 func (c *meteredConn) Write(p []byte) (int, error) {
@@ -63,9 +66,10 @@ func (f *portableFleet) remove(id [16]byte) error {
 	}
 	if d := f.displays[id]; d != nil {
 		d.cancel()
-		err := d.hub.Close()
+		// TLS shutdown can report a peer that already disconnected. The
+		// registry revocation is durable and each socket logs its close result.
+		_ = d.hub.Close()
 		delete(f.displays, id)
-		return err
 	}
 	return nil
 }

@@ -20,7 +20,10 @@ func assetURL(t testing.TB, width, height int) string {
 	source := image.NewNRGBA(image.Rect(0, 0, width, height))
 	source.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 128})
 	var buffer bytes.Buffer
-	if err := png.Encode(&buffer, source); err != nil {
+	// Keep large, low-entropy fixtures within the HTML source cap so the
+	// scene-budget cases reach asset loading as PNG encoders change.
+	encoder := png.Encoder{CompressionLevel: png.BestCompression}
+	if err := encoder.Encode(&buffer, source); err != nil {
 		t.Fatal(err)
 	}
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buffer.Bytes())

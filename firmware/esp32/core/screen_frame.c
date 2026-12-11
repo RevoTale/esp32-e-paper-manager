@@ -14,12 +14,13 @@ static uint8_t begin(ep_screen *s, const ep_record *r, uint64_t now) {
             !ep_le(r->payload + 40, 4)) return 12;
         interval = (uint32_t)ep_le(r->payload + (r->payload[32] ? 40 : 36), 4);
     }
+    if (interval < s->config.minimum_full_ms) interval = s->config.minimum_full_ms;
     if (now - s->last_refresh < interval) return 6;
     s->region_mode = false;
     s->consumed = s->transaction = r->id; memcpy(s->digest, r->payload, 32);
     s->state = 1; s->pass = s->failure = 0; s->offset = 0; s->current_image = false;
     s->started = s->progress = now;
-    if (mbedtls_sha256_starts(&s->hash, 0) || s->sink.begin(s->sink.context)) {
+    if (ep_hash_start(&s->hash) || s->sink.begin(s->sink.context)) {
         s->fatal = true; return ep_screen_fail(s, 11);
     }
     return 0;
@@ -36,19 +37,19 @@ static uint8_t data(ep_screen *s, const ep_record *r, uint64_t now) {
     for (uint32_t i = 0; padding && i < r->size; i++)
         if ((r->offset + i + 1) % stride == 0 && (r->payload[i] & padding)) return ep_screen_fail(s, 8);
     if (s->sink.write(s->sink.context, r->pass, r->offset, r->payload, r->size) ||
-        mbedtls_sha256_update(&s->hash, r->payload, r->size)) {
+        psa_hash_update(&s->hash, r->payload, r->size)) {
         s->fatal = true; return ep_screen_fail(s, 11);
     }
     s->offset += r->size; s->progress = now;
     if (s->offset == frame_bytes) {
         uint8_t digest[32];
-        if (mbedtls_sha256_finish(&s->hash, digest)) return ep_screen_fail(s, 11);
+        if (ep_hash_finish(&s->hash, digest)) return ep_screen_fail(s, 11);
         const uint8_t *expected = s->region_mode ?
             (s->pass ? s->region.new_digest : s->region.old_digest) : s->digest;
         if (memcmp(digest, expected, 32)) return ep_screen_fail(s, 9);
         s->pass++; s->offset = 0;
         if (s->pass == s->config.passes) s->state = 2;
-        else if (mbedtls_sha256_starts(&s->hash, 0)) return ep_screen_fail(s, 11);
+        else if (ep_hash_start(&s->hash)) return ep_screen_fail(s, 11);
     }
     return 0;
 }
@@ -68,6 +69,7 @@ uint8_t ep_screen_frame(ep_screen *s, const ep_record *r, uint64_t now) {
     if (s->state != 2) return 7;
     s->current_image = false; s->last_refresh = now; s->refresh_pending = true;
     if (s->sink.commit(s->sink.context)) { s->fatal = true; return ep_screen_fail(s, 11); }
+    ep_screen_count_refresh(s, s->region_mode);
     s->state = 3; s->current_image = true;
     return 0;
 }

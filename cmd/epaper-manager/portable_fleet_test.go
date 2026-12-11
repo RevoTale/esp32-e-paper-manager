@@ -157,6 +157,14 @@ func stopDisplayTransport(t *testing.T, d *portableScreen) {
 	}
 }
 
+// A TLS peer can disconnect before its close notification is acknowledged.
+type disconnectedPeer struct{ net.Conn }
+
+func (p disconnectedPeer) Close() error {
+	_ = p.Conn.Close()
+	return net.ErrClosed
+}
+
 func TestPortableRevokeClosesOfferedSocket(t *testing.T) {
 	reg, err := onboarding.OpenRegistry(t.TempDir())
 	mustSucceed(t, err)
@@ -173,7 +181,7 @@ func TestPortableRevokeClosesOfferedSocket(t *testing.T) {
 	defer func() { _ = c.Close() }()
 	mustSucceed(t, c.SetDeadline(time.Now().Add(3*time.Second)))
 	done := make(chan error, 1)
-	go func() { done <- f.offer(ctx, b.ID, key, a) }()
+	go func() { done <- f.offer(ctx, b.ID, key, disconnectedPeer{a}) }()
 	life, err := network.NewLifetime([8]byte{1}, 1)
 	mustSucceed(t, err)
 	_, err = screenpeer.Device(c, key, b.ID, life, time.Now())

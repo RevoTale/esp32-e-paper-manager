@@ -1,6 +1,7 @@
 package flashpackage
 
 import (
+	"archive/zip"
 	"bytes"
 	"os"
 	"path/filepath"
@@ -47,4 +48,30 @@ func samplePackage(t *testing.T) (*bytes.Buffer, bootstrap.Record) {
 		t.Fatal(err)
 	}
 	return &buf, b
+}
+
+func TestPanelLicenseTravelsWithPrivateFirmware(t *testing.T) {
+	dir, parts := extractSample(t)
+	b, err := bootstrap.Parse(parts[3].Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notice := filepath.Join(dir, "WAVESHARE-NOTICE")
+	if err = os.WriteFile(notice, []byte("manufacturer attribution"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var raw bytes.Buffer
+	if err = Write(&raw, dir, b); err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.NewReader(bytes.NewReader(raw.Bytes()), int64(raw.Len()))
+	if err != nil || z.Comment != "manufacturer attribution" || len(z.File) != 4 {
+		t.Fatal("notice or flash layout changed", err)
+	}
+	if err = os.WriteFile(notice, make([]byte, 65536), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if Write(&raw, dir, b) == nil {
+		t.Fatal("silently discarded long notice")
+	}
 }

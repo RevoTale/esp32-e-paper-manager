@@ -47,7 +47,9 @@ func (p *ScreenPump) Run(ctx context.Context) (runErr error) {
 	}
 	defer p.screen.pumping.Store(false)
 	r := screenRecovery{pump: p, started: p.screen.elapsed()}
-	r.postpone(p.interval)
+	if timing, ok := p.sender.(interface{ ReceiverTiming() bool }); !ok || !timing.ReceiverTiming() {
+		r.postpone(p.interval)
+	}
 	r.transport, _ = p.sender.(screendelivery.RecoveringSender)
 	defer func() { runErr = errors.Join(runErr, r.resolve(false)) }()
 	for {

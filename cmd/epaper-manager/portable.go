@@ -13,12 +13,16 @@ import (
 	"path/filepath"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/RevoTale/esp32-e-paper-manager/internal/adminserver"
+	"github.com/RevoTale/esp32-e-paper-manager/internal/kitcache"
 	"github.com/RevoTale/esp32-e-paper-manager/internal/managersetup"
 	"github.com/RevoTale/esp32-e-paper-manager/internal/onboarding"
 	"golang.org/x/net/netutil"
 )
+
+var portableReleaseTag string
 
 func runPortable(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -32,7 +36,7 @@ func servePortable(parent context.Context, args []string) error {
 	admin := f.String("admin-listen", "127.0.0.1:8080", "private management address")
 	device := f.String("device-listen", ":9757", "device TLS listener")
 	var conf screenConfig
-	displayFlags(f, &conf)
+	displayFlags(f, &conf, true)
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -64,9 +68,11 @@ func servePortable(parent context.Context, args []string) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	fleet := &portableFleet{ctx: ctx, conf: conf, reg: reg, token: token, displays: make(map[[16]byte]*portableScreen)}
-	handler := adminserver.New(settings, reg, "/usr/share/epaper/firmware", os.Getenv("EPAPER_ADMIN_PASSWORD"), fleet.status, adminserver.Operations{Stats: fleet.stats, Remove: fleet.remove})
+	handler := portableAdmin(stateDir, settings, reg, fleet)
 	done := make(chan error, 3)
-	go func() { done <- portableHTTP(ctx, httpServer(*admin, handler), "", "") }()
+	adminServer := httpServer(*admin, handler)
+	adminServer.WriteTimeout = 60 * time.Second
+	go func() { done <- portableHTTP(ctx, adminServer, "", "") }()
 	go func() {
 		done <- portableHTTP(ctx, httpServer("127.0.0.1:8443", fleet), filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key"))
 	}()
@@ -81,6 +87,13 @@ func servePortable(parent context.Context, args []string) error {
 	fleet.mu.Unlock()
 	fleet.workers.Wait()
 	return err
+}
+
+func portableAdmin(stateDir string, settings *onboarding.Settings, reg *onboarding.Registry, fleet *portableFleet) http.Handler {
+	const firmware = "/usr/share/epaper/firmware"
+	kits := kitcache.New(filepath.Join(stateDir, "kit-cache"), filepath.Join(firmware, "KIT_SHA256SUMS"), portableReleaseTag)
+	ops := adminserver.Operations{Stats: fleet.stats, Remove: fleet.remove, OpenKit: kits.Open}
+	return adminserver.New(settings, reg, firmware, os.Getenv("EPAPER_ADMIN_PASSWORD"), fleet.status, ops)
 }
 
 func portableHTTP(ctx context.Context, s *http.Server, cert, key string) error {

@@ -55,7 +55,7 @@ func TestReceiverCooldownKeepsAuthenticatedSession(t *testing.T) {
 	// The host clock advances but the simulated receiver still sees its last commit.
 	f.now = f.hub.floor
 	var deferred screendelivery.Deferred
-	if err = f.hub.Send(ctx, f.frame); !errors.As(err, &deferred) || deferred.Delay != time.Second {
+	if err = f.hub.Send(ctx, f.frame); !errors.As(err, &deferred) || deferred.Delay != time.Second || !deferred.Unstarted {
 		t.Fatal(err, deferred)
 	}
 	if !f.hub.Connected() || f.hub.client.Pending() || f.sink.commits.Load() != 1 {
@@ -105,7 +105,7 @@ func TestOnlyRejectedAdmissionIsDeferred(t *testing.T) {
 		{screenwire.Commit, screenwire.CodeCooldown, false},
 		{screenwire.BeginRefresh, screenwire.CodeHardware, false},
 	} {
-		_, ok := admissionDelay(screenclient.RemoteError{Status: screenwire.Status{Operation: tc.op, Code: tc.code}})
+		_, ok := admissionDeferred(screenclient.RemoteError{Status: screenwire.Status{Operation: tc.op, Code: tc.code}})
 		if ok != tc.want {
 			t.Fatal(tc, ok)
 		}

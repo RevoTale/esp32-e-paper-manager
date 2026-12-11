@@ -28,10 +28,11 @@ type Registry struct {
 	now func() time.Time
 }
 type Device struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Enrolled bool   `json:"enrolled"`
-	Timezone string `json:"timezone,omitempty"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Enrolled     bool   `json:"enrolled"`
+	Timezone     string `json:"timezone,omitempty"`
+	PanelProfile uint32 `json:"panel_profile,omitempty"`
 }
 type deviceRecord struct {
 	Device  Device

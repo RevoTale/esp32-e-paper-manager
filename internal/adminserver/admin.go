@@ -50,7 +50,7 @@ func New(settings *onboarding.Settings, registry *onboarding.Registry, firmwareD
 		ops.Remove = registry.Delete
 	}
 	mux.HandleFunc("DELETE /admin/devices/{id}", ops.remove)
-	devices{settings, registry, firmwareDir, status, ops.Stats}.routes(mux)
+	devices{settings, registry, firmwareDir, status, ops.Stats, ops.OpenKit}.routes(mux)
 	protected := http.NewCrossOriginProtection().Handler(mux)
 	want := sha256.Sum256([]byte(password))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

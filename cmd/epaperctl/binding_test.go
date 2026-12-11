@@ -69,7 +69,7 @@ func TestInstallOverPreviousFirmware(t *testing.T) {
 			p := previousProfile(tc.mode)
 			mutations := 0
 			a := testInstallActions(t, &p, &mutations)
-			err := a.flash("COM1", func(reason string) error {
+			err := a.flash("COM1", "", func(reason string) error {
 				if strings.Contains(reason, "#") {
 					t.Fatal("pin printed")
 				}

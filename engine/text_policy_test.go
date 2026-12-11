@@ -10,6 +10,13 @@ import (
 	"github.com/RevoTale/esp32-e-paper-manager/renderdiag"
 )
 
+func TestGraphemeEndsDoesNotSplitInvalidUTF8(t *testing.T) {
+	text := "a\xffb"
+	if got := graphemeEnds(text); len(got) != 2 || got[0] != 0 || got[1] != len(text) {
+		t.Fatal(got)
+	}
+}
+
 func TestNowrapAlignmentStillUsesContainerWidth(t *testing.T) {
 	s := layoutDocument(t, display.Size{Width: 200, Height: 100}, `<div style="white-space:nowrap;text-align:right"><span id="text">hello</span></div>`)
 	e := s.elements[s.document.ByID["text"]]

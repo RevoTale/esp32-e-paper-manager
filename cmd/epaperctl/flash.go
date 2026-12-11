@@ -25,6 +25,7 @@ type bindingCheck func(string, bootstrap.Record, func(string) error) error
 func install(args []string, out io.Writer, invoke func([]string, io.Writer) error, confirm func(string) error, check bindingCheck) error {
 	fs := flag.NewFlagSet("flash", flag.ContinueOnError)
 	port := fs.String("port", "", "local serial device")
+	model := fs.String("panel", "", "exact model and revision; omit to preserve a previously selected panel")
 	replace := fs.Bool("replace-binding", false, "accept replacing a mismatched saved display binding")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -41,6 +42,10 @@ func install(args []string, out io.Writer, invoke func([]string, io.Writer) erro
 		return err
 	}
 	target, err := bootstrap.Parse(segments[len(segments)-1].Data)
+	if err != nil {
+		return err
+	}
+	segments, err = withPanel(segments, *model)
 	if err != nil {
 		return err
 	}

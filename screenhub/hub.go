@@ -33,6 +33,7 @@ type Config struct {
 	Size           display.Size
 	Profile        uint32
 	ProfileVersion uint16
+	AcceptProfile  func(screenwire.Capabilities) (partial bool, err error)
 }
 
 type peer struct {
@@ -41,22 +42,26 @@ type peer struct {
 }
 
 type Hub struct {
-	connected atomic.Bool
-	config    Config
-	mu        sync.Mutex
-	sockets   map[screenpeer.Socket]struct{}
-	closed    bool
-	done      chan struct{}
-	slots     chan struct{}
-	changed   chan struct{}
-	queued    *peer
+	connected      atomic.Bool
+	config         Config
+	mu             sync.Mutex
+	sockets        map[screenpeer.Socket]struct{}
+	closed         bool
+	timer          *time.Timer
+	nextProbe      time.Time
+	receiverTiming bool
+	done           chan struct{}
+	slots          chan struct{}
+	changed        chan struct{}
+	queued         *peer
 	// Fields below belong exclusively to the caller of WaitReady/Send/ResetSession.
-	current *peer
-	client  *screenclient.Client
-	caps    screenwire.Capabilities
-	floor   time.Time
-	cadence screendelivery.Cadence
-	now     func() time.Time
+	current        *peer
+	client         *screenclient.Client
+	caps           screenwire.Capabilities
+	dynamicPartial bool
+	floor          time.Time
+	cadence        screendelivery.Cadence
+	now            func() time.Time
 }
 
 func New(config Config) (*Hub, error) {
@@ -91,6 +96,9 @@ func (h *Hub) Close() error {
 		return nil
 	}
 	h.closed = true
+	if h.timer != nil {
+		h.timer.Stop()
+	}
 	h.connected.Store(false)
 	close(h.done)
 	// An idle pump listens to Changed even when no author scene exists yet.

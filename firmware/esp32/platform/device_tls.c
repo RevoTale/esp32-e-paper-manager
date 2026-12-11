@@ -1,12 +1,10 @@
 #include "device_tls.h"
 #include "network_state.h"
-#include "esp_random.h"
 #include "esp_timer.h"
 #include "lwip/sockets.h"
 #include "mbedtls/constant_time.h"
 #include "mbedtls/ssl.h"
-#include "mbedtls/sha256.h"
-#include "psa/crypto.h"
+#include "crypto.h"
 #include <errno.h>
 #include <string.h>
 
@@ -21,9 +19,6 @@ static uint8_t certificate_failure;
 uint8_t ep_tls_failure_stage(void) { return certificate_failure; }
 static int socket_fd;
 
-static int random_bytes(void *unused, unsigned char *out, size_t len) {
-    (void)unused; esp_fill_random(out, len); return 0;
-}
 static int bio_send(void *ctx, const unsigned char *p, size_t n) {
     int result = send(*(int *)ctx, p, n, 0);
     if (result < 0 && (errno == EWOULDBLOCK || errno == EAGAIN || errno == EINTR)) return MBEDTLS_ERR_SSL_WANT_WRITE;
@@ -39,7 +34,7 @@ static int verify(void *unused, mbedtls_x509_crt *crt, int depth, uint32_t *flag
     // Enrollment imports a single self-signed leaf, whose exact DER digest is
     // the trust anchor. All other validation flags stay in force.
     uint8_t digest[32];
-    if (depth != 0 || mbedtls_sha256(crt->raw.p, crt->raw.len, digest, 0) ||
+    if (depth != 0 || ep_sha256(crt->raw.p, crt->raw.len, digest) ||
         mbedtls_ct_memcmp(expected, digest, sizeof digest)) {
         certificate_failure=9;
         return MBEDTLS_ERR_X509_CERT_VERIFY_FAILED;
@@ -71,7 +66,6 @@ bool ep_tls_start(int fd, const char *host, const char *hex, uint64_t connection
     if (mbedtls_ssl_config_defaults(&config, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT)) return false;
     mbedtls_ssl_conf_min_tls_version(&config, MBEDTLS_SSL_VERSION_TLS1_3);
     mbedtls_ssl_conf_max_tls_version(&config, MBEDTLS_SSL_VERSION_TLS1_3);
-    mbedtls_ssl_conf_rng(&config, random_bytes, NULL);
     mbedtls_ssl_conf_authmode(&config, MBEDTLS_SSL_VERIFY_REQUIRED);
     mbedtls_ssl_conf_ca_chain(&config, &anchor, NULL);
     mbedtls_ssl_conf_verify(&config, verify, NULL);

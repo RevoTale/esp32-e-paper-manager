@@ -16,8 +16,8 @@ type partialConfig struct {
 	maxUpdates, maxBytes int
 }
 
-func partialFlags(f *flag.FlagSet, p *partialConfig) {
-	f.BoolVar(&p.enabled, "experimental-partial", false, "opt into unqualified 7.5 V2 partial candidate; requires region-capable firmware")
+func partialFlags(f *flag.FlagSet, p *partialConfig, enabled bool) {
+	f.BoolVar(&p.enabled, "experimental-partial", enabled, "enable small updates for the region-capable 7.5 V2 profile")
 	f.DurationVar(&p.policy.Normal, "partial-interval", time.Second, "normal partial budget; not a panel safety guarantee")
 	f.DurationVar(&p.policy.Urgent, "partial-urgent-interval", time.Second, "urgent partial budget; cannot bypass BUSY")
 	f.IntVar(&p.maxUpdates, "partial-max-updates", 5, "operator limit of consecutive partials before full")
@@ -45,4 +45,17 @@ func (p partialConfig) options() *manager.ScreenPartialOptions {
 		Rules:          screendelivery.RegionRules{MinWidth: 16, MinHeight: 2, MaxBytes: p.maxBytes},
 		MaxConsecutive: uint16(p.maxUpdates),
 	}
+}
+
+// Portable sessions may negotiate current firmware with bounded region budgets.
+func (p partialConfig) portableLimits() partialConfig {
+	if p.policy.Normal > 0 {
+		p.policy.Normal = max(p.policy.Normal, time.Second)
+	}
+	if p.policy.Urgent > 0 {
+		p.policy.Urgent = max(p.policy.Urgent, time.Second)
+	}
+	p.maxUpdates = min(p.maxUpdates, 5)
+	p.maxBytes = min(p.maxBytes, 12000)
+	return p
 }

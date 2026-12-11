@@ -17,7 +17,7 @@ func sampleArchive(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	img := append([]byte{0xe9}, make([]byte, 23)...)
-	for name, data := range map[string][]byte{"bootloader.bin": img, "firmware.bin": img, "partition-table.bin": {0xaa, 0x50}} {
+	for name, data := range map[string][]byte{"bootloader.bin": img, "firmware.bin": img, "partition-table.bin": testPartition()} {
 		mustSucceed(t, os.WriteFile(filepath.Join(dir, name), data, 0600))
 	}
 	b := bootstrap.Record{ID: [16]byte{1}, Code: [32]byte{9}, SetupPassword: [16]byte{7}, Endpoint: "tls://paper.example:443#" + strings.Repeat("d", 64)}

@@ -18,6 +18,7 @@ import (
 	"github.com/RevoTale/esp32-e-paper-manager/manager"
 	"github.com/RevoTale/esp32-e-paper-manager/refreshpolicy"
 	"github.com/RevoTale/esp32-e-paper-manager/screenhub"
+	"github.com/RevoTale/esp32-e-paper-manager/screenwire"
 )
 
 type portableScreen struct {
@@ -90,18 +91,22 @@ func (f *portableFleet) newDisplay(id [16]byte, key [32]byte) (*portableScreen, 
 	if err != nil {
 		return nil, err
 	}
-	return f.withRenderer(id, key, renderer, zone)
+	return f.withRenderer(id, key, renderer, zone, device.PanelProfile)
 }
-func (f *portableFleet) withRenderer(id [16]byte, key [32]byte, renderer manager.ScreenRenderer, zone *time.Location) (*portableScreen, error) {
+func (f *portableFleet) withRenderer(id [16]byte, key [32]byte, renderer manager.ScreenRenderer, zone *time.Location, profile uint32) (*portableScreen, error) {
 	c := f.conf
-	s, err := manager.NewScreenWithOptions(renderer, c.size, c.policy, manager.ScreenOptions{Zone: zone, MaintenanceInterval: c.maintenance, Partial: c.partial.options()})
+	c.size = portablePanelSize(c.size, profile)
+	c.partial = c.partial.portableLimits()
+	s, err := manager.NewScreenWithOptions(renderer, c.size, c.policy, manager.ScreenOptions{Zone: zone, MaintenanceInterval: c.maintenance, Partial: c.partial.options(), NegotiatedPanel: true})
 	if err != nil {
 		return nil, err
 	}
-	h, err := screenhub.New(screenhub.Config{ID: id, Key: key, Size: c.size, Profile: 1, ProfileVersion: 1})
+	h, err := screenhub.New(screenhub.Config{ID: id, Key: key, Size: c.size, Profile: 1, ProfileVersion: 1,
+		AcceptProfile: func(caps screenwire.Capabilities) (bool, error) { return f.acceptPanel(id, caps) }})
 	if err != nil {
 		return nil, err
 	}
+	h.UseReceiverTiming()
 	p, err := manager.NewScreenPumpWithPolicy(s, h, refreshpolicy.Policy{Normal: c.interval, Urgent: c.urgent})
 	if err != nil {
 		return nil, err

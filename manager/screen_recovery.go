@@ -14,6 +14,7 @@ import (
 // is reconciled. Network callbacks never mutate this lease or pixel baseline.
 type screenRecovery struct {
 	pump                  *ScreenPump
+	profile               screendelivery.PanelGeometry
 	transport             screendelivery.RecoveringSender
 	pending               ScreenDelivery
 	unsent                bool
@@ -94,6 +95,9 @@ func (r *screenRecovery) ready(ctx context.Context) error {
 		if err = r.reconcile(state.Pending, r.pump.interval); err != nil {
 			return err
 		}
+		if err = r.updateGeometry(); err != nil {
+			return err
+		}
 		r.postponeReadiness(state)
 		return nil
 	}
@@ -151,14 +155,7 @@ func (r *screenRecovery) send(ctx context.Context) error {
 func (r *screenRecovery) afterSend(ctx context.Context, err error) error {
 	var deferred screendelivery.Deferred
 	if errors.As(err, &deferred) {
-		r.uncertain()
-		// A reconciled Begin refusal started no physical refresh. Use the
-		// receiver's remaining interval, falling back when it supplied none.
-		delay := deferred.Delay
-		if delay <= 0 {
-			delay = r.pump.interval
-		}
-		return r.reconcile(screendelivery.PendingUnconfirmed, delay)
+		return r.deferAdmission(deferred)
 	}
 	if r.transport != nil && errors.Is(err, screendelivery.ErrTransportLost) {
 		r.uncertain()
@@ -207,4 +204,18 @@ func (r *screenRecovery) deliver(ctx context.Context) error {
 	r.unsent = true
 	r.delayed = false
 	return r.dispatch(ctx)
+}
+
+func (r *screenRecovery) deferAdmission(deferred screendelivery.Deferred) error {
+	delay := deferred.Delay
+	if delay <= 0 {
+		delay = r.pump.interval
+	}
+	if deferred.Unstarted {
+		r.unsent, r.delayed = true, true
+		r.postpone(delay)
+		return nil
+	}
+	r.uncertain()
+	return r.reconcile(screendelivery.PendingUnconfirmed, delay)
 }

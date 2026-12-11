@@ -134,7 +134,7 @@ static void receiver_to_spi(void) {
     assert(ep_screen_init(&s, config, sink, boot, device));
     assert(ep_screen_regions(&s, ep_panel75_regions()));
     s.generation = 1; s.bound = true;
-    assert(mbedtls_sha256(full, sizeof full, digest, 0) == 0);
+    assert(ep_sha256(full, sizeof full, digest) == 0);
     fake.pixels[1] = 0x3c;
     request(&s, 4, 1, 0, 0, digest, 32);
     for (uint8_t pass = 0; pass < 2; pass++)
@@ -143,16 +143,17 @@ static void receiver_to_spi(void) {
     request(&s, 6, 1, 0, 0, digest, 32);
     assert(s.current_image && fake.refreshes == 1 && fake.sleeps == 1);
     memcpy(p + 32, digest, 32);
-    assert(mbedtls_sha256(full, 160, p + 64, 0) == 0);
+    assert(ep_sha256(full, 160, p + 64) == 0);
     memset(full, 0xa5, 160);
-    assert(mbedtls_sha256(full, 160, p + 96, 0) == 0);
+    assert(ep_sha256(full, 160, p + 96) == 0);
     ep_put_le(p + 128, 240, 2); ep_put_le(p + 130, 240, 2);
     ep_put_le(p + 132, 272, 2); ep_put_le(p + 134, 280, 2);
     ep_put_le(p + 140, 1, 4); ep_put_le(p + 144, 1, 4);
     uint8_t signed_data[131] = "EPS2-region-v1";
     memcpy(signed_data + 15, p + 32, 116);
-    assert(mbedtls_sha256(signed_data, sizeof signed_data, p, 0) == 0);
+    assert(ep_sha256(signed_data, sizeof signed_data, p) == 0);
     fake.pixels[1] = 0x5a;
+    fake.now += (uint64_t)EP_PANEL75_PARTIAL_MS * 1000;
     request(&s, 14, 2, 0, 0, p, sizeof p);
     request(&s, 5, 2, 0, 0, full + 160, 160);
     request(&s, 5, 2, 1, 0, full, 160);
@@ -161,7 +162,7 @@ static void receiver_to_spi(void) {
     request(&s, 6, 2, 0, 0, p, 32);
     assert(s.current_image && fake.refreshes == 2 && fake.sleeps == 2);
     assert(fake.planes[0] == 48160 && fake.planes[1] == 48160);
-    mbedtls_sha256_free(&s.hash);
+    assert(psa_hash_abort(&s.hash) == PSA_SUCCESS);
 }
 int main(void) {
     source_sequence(); rejected_geometry(); begin_faults(); commit_faults(); receiver_to_spi();

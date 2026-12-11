@@ -19,31 +19,29 @@ jobs:
       matrix:
         suite: [test, coverage, native]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
           cache-dependency-path: |
             go.sum
             tools/go.sum
-      - name: Fetch the native TLS library pinned by ESP-IDF 5.5.5
+      - name: Fetch the native TLS library pinned by ESP-IDF 6.1.1
         if: matrix.suite == 'native'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: espressif/mbedtls
-          ref: 9d669eadb1955d348986b9280156710aaaadf79f
+          ref: ce3f3485a121c100f58f36d700cb35b060f6e866
+          submodules: recursive
           path: .ci-idf/components/mbedtls/mbedtls
           persist-credentials: false
       - name: Run native and Go/C interoperability tests
         if: matrix.suite == 'native'
         run: |
-          if ! command -v clang-tidy-19; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends clang-tidy-19
-          fi
+          sudo bash .devcontainer/install-clang-tidy.sh
           IDF_PATH="$PWD/.ci-idf" make c-size interop
           bash scripts/package-firmware-test.sh
       - name: Run Go suite
@@ -60,12 +58,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Build independent toolchain
-        run: docker build -f .devcontainer/Dockerfile -t epaper-dev .
+        run: docker build -f .devcontainer/Dockerfile -t epaper-dev .devcontainer
       - name: Validate standalone project
         env:
           QUALITY_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -88,7 +86,7 @@ jobs:
             bash -c 'bash scripts/package-firmware.sh && bash scripts/package-operator.sh && bash scripts/stage-runtime-firmware.sh'
       - name: Build runtime image
         run: docker build --build-arg RELEASE_TAG=v0.0.0-ci --build-arg TARGETARCH=amd64 --build-arg VCS_REF="$GITHUB_SHA" -t epaper-runtime .
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: firmware-${{ github.sha }}
           path: build/release/*

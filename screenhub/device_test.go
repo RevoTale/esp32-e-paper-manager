@@ -3,6 +3,7 @@ package screenhub
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"sync/atomic"
@@ -115,7 +116,11 @@ func (f *deviceFixture) loop(socket net.Conn, records *securetransport.RecordStr
 func awaitPeer(t *testing.T, done <-chan error) {
 	t.Helper()
 	select {
-	case <-done:
+	case err := <-done:
+		if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) &&
+			!errors.Is(err, io.ErrClosedPipe) && !errors.Is(err, net.ErrClosed) {
+			t.Errorf("peer stopped unexpectedly: %v", err)
+		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("peer leaked")
 	}

@@ -1,7 +1,7 @@
-# Set up a portable 7.5-inch ESP32 screen
+# Set up a portable Waveshare ESP32 Rev3 screen
 
 Use the version-matched manager, operator CLI and Waveshare ESP32 e-Paper
-Driver Board Rev3 with the monochrome 800×480 V2 panel.
+Driver Board Rev3 with an exact model in the [monochrome catalog](monochrome-profiles.md).
 
 1. Download the release's Compose file or copy `compose.yaml` from its tag.
    Set `EPAPER_ADMIN_PASSWORD` using your deployment's secret environment, then
@@ -14,7 +14,7 @@ Driver Board Rev3 with the monochrome 800×480 V2 panel.
 3. Add a display. Download its ZIP and save or print its QR card. The initial
    enrollment expires after 24 hours. Both the ZIP and the card contain the password for the display's setup
    network. Keep them private even after enrollment. Save the card for future moves.
-4. Choose your OS in the admin page. Extract the personalized ZIP, connect USB and open a terminal in that folder. Run `./epaperctl setup` or, on Windows, `.\epaperctl.exe setup`. The setup command uses the bundled esptool. Select the port and confirm before writing.
+4. Choose your OS in the admin page. Extract the personalized ZIP, connect USB and open a terminal in that folder. Run `./epaperctl setup` or, on Windows, `.\epaperctl.exe setup`. The setup command uses the bundled esptool. Select the USB port, enter the model and revision from the panel label, and confirm before writing. Each device saves its selection locally. The manager reads the profile after authentication and renders at its native resolution.
    After writing the firmware, the installer inspects the saved profile over USB. This works even when the previous firmware had no inspection command. A matching profile is preserved. If the kit belongs to another display identity, confirm replacement to clear the old key and Wi-Fi. For the same display ID with a changed address or TLS pin, confirm the endpoint update to keep its device key. Declining leaves the saved profile intact; the firmware has already been written. A fresh identity needs a valid enrollment on the target manager.
 5. Enter your Wi-Fi details at the hidden password prompt. Wait for Wi-Fi and authenticated manager status. To change Wi-Fi, run setup again and choose option 2. Alternatively, hold S1/BOOT briefly within three seconds of normal startup and use the private QR card to configure Wi-Fi over the local setup network.
 6. Submit trusted HTML using the [producer API](screen-api.md). Its loopback
@@ -27,9 +27,16 @@ Driver Board Rev3 with the monochrome 800×480 V2 panel.
    revision. A moving display keeps its saved manager identity and device key.
    Use the same card or USB command to change only its destination network.
 
+The first ZIP download for each platform requires outbound HTTPS from the
+manager to GitHub. After the manager caches the verified platform tools in
+the named volume, it can build personalized ZIPs for that platform offline.
+If an image update changes the platform tools, the next download fetches the
+new release copy.
+
 If the display connects before its first dashboard appears, check **Confirmed frame**.
-The receiver can draw its own status just before the first HTML frame is due.
-When it reports a refresh cooldown, the manager keeps the connection, queries
+A configured receiver keeps the panel contents through startup; it does not draw
+a status card over the existing dashboard. Before the first dashboard is confirmed,
+the setup diagnostic card can show connection progress. When the receiver reports a refresh cooldown, the manager keeps the connection, queries
 the refused transaction and waits for the reported remaining time before
 delivering the latest scene. For example, a 12-second receiver cooldown under
 a 180-second policy permits a retry after 12 seconds once other guards have
@@ -76,10 +83,15 @@ A successful TCP probe from a laptop only verifies the laptop's route.
 | Device authentication | Manager has the key for this display |
 | Authenticated session | An established link ended. Check whether the next attempt succeeds |
 
-The display coalesces status changes into a full-screen card at the panel's normal
-full-refresh interval. A status card replaces previous content and invalidates
-the partial-update baseline. A producer update can draw the dashboard again.
-USB diagnostics remain available while waiting for a physical refresh.
+An idle manager sends an authenticated heartbeat every 20 seconds. The receiver
+allows 65 seconds of silent network time, then waits three seconds before marking
+the dashboard offline once. On the region-capable 7.5-inch V2, only the status
+corner changes, subject to the partial-refresh limit and physical cooldown.
+Full-only models redraw the retained dashboard with the indicator after their
+full-refresh cooldown. After an authenticated reconnect, the receiver reconciles
+the last confirmed transaction and restores the original corner if the dashboard
+is still current. These indicator changes do not change the dashboard timestamp.
+USB diagnostics work while the panel cools down.
 
 The selected display in the admin UI refreshes every two seconds. Bytes sent
 counts manager writes on the device protocol stream, including its authentication
@@ -97,3 +109,19 @@ since boot. A pin mismatch means the listener presented a different certificate
 from the one in the kit. Check the endpoint and the manager's persisted volume.
 
 For unattended installation, `epaperctl flash -port PORT PACKAGE` reports a conflicting binding and stops. Pass `-replace-binding` only if you intend to accept that change. The installer never clears the boot epoch sectors. If USB verification fails, reconnect and inspect before retrying. The Wi-Fi-only option keeps the current binding.
+
+## Change just the panel
+
+Use this release's private setup kit and choose **3** with the replacement panel
+disconnected. Select the exact model from the list. The board pauses display writes until its next boot. After the USB receipt, power
+down, set the Rev3 selector for the replacement and connect it. The receiver
+keeps its Wi-Fi and manager binding. The equivalent CLI command is
+`./epaperctl panel -port PORT -model 2.13-v4`. The firmware and setup tool share
+the [model table](../internal/panelcatalog/catalog.def). An unknown selection or
+unreadable selection record keeps display writes disabled.
+
+For an initial unattended install, pass `-panel MODEL` to `epaperctl flash`.
+Omitting it preserves the existing model sector. A blank Rev3 with the new
+partition layout waits for a selection. A device still on the old partition
+layout keeps the original 7.5 V2 driver after an application-only upgrade.
+Install the new release kit once to enable panel switching.

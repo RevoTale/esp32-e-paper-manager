@@ -106,7 +106,10 @@ func startNativeHTTPS(t *testing.T, server *http.Server) (*observedListener, *x5
 		}
 		_ = observed.Close()
 		select {
-		case <-done:
+		case err := <-done:
+			if !errors.Is(err, http.ErrServerClosed) {
+				t.Errorf("HTTPS stopped unexpectedly: %v", err)
+			}
 		case <-time.After(time.Second):
 			t.Error("HTTPS did not stop")
 		}

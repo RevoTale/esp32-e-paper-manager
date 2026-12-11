@@ -3,7 +3,8 @@
 #include <string.h>
 
 int main(void) {
-    uint8_t key[32], id[16] = "pico-epaper-0001", challenge[56], auth[72];
+    uint8_t key[32], challenge[56], auth[72];
+    const uint8_t id[16] = {'p','i','c','o','-','e','p','a','p','e','r','-','0','0','0','1'};
     for (unsigned i = 0; i < 32; i++) key[i] = (uint8_t)i;
     if (!ep_challenge(key, id, 7, 3, challenge)) return 1;
     if (fwrite(challenge, 1, 56, stdout) != 56 || fflush(stdout)) return 2;

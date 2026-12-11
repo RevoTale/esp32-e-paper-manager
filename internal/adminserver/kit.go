@@ -3,15 +3,16 @@ package adminserver
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net/http"
-	"path/filepath"
 
 	"github.com/RevoTale/esp32-e-paper-manager/internal/flashpackage"
+	"github.com/RevoTale/esp32-e-paper-manager/internal/kitcache"
 )
 
-// Platform selects only a release-controlled file in the immutable image.
+// Platform selects only a release-controlled archive.
 func (d devices) kit(w http.ResponseWriter, r *http.Request) {
 	b, ok := d.pending(w, r)
 	if !ok {
@@ -24,7 +25,11 @@ func (d devices) kit(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	kit, err := zip.OpenReader(filepath.Join(d.firmwareDir, "epaperctl-"+platform+".zip"))
+	if d.openKit == nil {
+		http.Error(w, "platform tools unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	kit, err := d.openKit(r.Context(), platform)
 	if err != nil {
 		http.Error(w, "platform tools unavailable", http.StatusServiceUnavailable)
 		return
@@ -37,10 +42,12 @@ func (d devices) kit(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"epaper-%s-%s.zip\"", r.PathValue("id"), platform))
-	if err = writeKit(w, &kit.Reader, display.Bytes()); err != nil {
+	if err = writeKit(w, kit.Reader, display.Bytes()); err != nil {
 		panic(http.ErrAbortHandler)
 	}
 }
+
+type openKitFunc func(context.Context, string) (kitcache.Archive, error)
 
 func writeKit(w io.Writer, kit *zip.Reader, display []byte) error {
 	z := zip.NewWriter(w)

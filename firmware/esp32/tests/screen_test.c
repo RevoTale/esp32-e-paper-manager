@@ -25,12 +25,37 @@ static void reject_unavailable_region(ep_screen *screen, uint64_t now) {
     assert(begins == before[0] && writes == before[1] && commits == before[2] && aborts == before[3]);
     assert(screen->consumed == consumed && screen->transaction == transaction && screen->state == state);
 }
+static void urgent_full_guard(ep_screen *screen, const uint8_t digest[32]) {
+    // Even urgent work waits for the physical full cadence. Active staging,
+    // unsupported modes, consumed identity, and fatal hardware failures still apply.
+    uint8_t options[44] = {0}; memcpy(options, digest, 32);
+    options[32] = 1; options[33] = 2;
+    ep_put_le(options + 36, 180000, 4); ep_put_le(options + 40, 30000, 4);
+    ep_record tx = (ep_record){.kind=13, .epoch=1, .id=3, .size=44, .payload=options};
+    screen->last_refresh = 380006;
+    assert(send(screen, tx, 400006) == 6 && begins == 2);
+    options[33] = 1; // partial is not implemented by this adapter
+    assert(send(screen, tx, 410006) == 12 && begins == 2);
+    options[33] = 2; options[34] = 1;
+    assert(send(screen, tx, 410006) == 12 && begins == 2);
+    options[34] = 0;
+    assert(send(screen, tx, 410006) == 6 && begins == 2);
+    assert(send(screen, tx, 560006) == 0 && begins == 3);
+    tx.id = 4;
+    assert(send(screen, tx, 560007) == 3 && begins == 3);
+    assert(send(screen, (ep_record){.kind=8, .epoch=1}, 560008) == 0);
+    tx.id = 3;
+    assert(send(screen, tx, 560009) == 4 && begins == 3);
+    screen->fatal = true; tx.id = 4;
+    assert(send(screen, tx, 560010) == 11 && begins == 3);
+}
+
 int main(void) {
     ep_screen screen;
     ep_sink sink = {NULL, begin, write_pixels, commit, abort_pixels};
     uint8_t boot[16] = {1}, id[16] = {2}, claim[32] = {0}, pixels[48000] = {0}, digest[32];
     memcpy(claim, boot, 16); memset(claim + 16, 5, 16);
-    assert(mbedtls_sha256(pixels, sizeof pixels, digest, 0) == 0);
+    assert(ep_sha256(pixels, sizeof pixels, digest) == 0);
     ep_screen_config profile = {800, 480, 1000, 1, 2, 1, 180000};
     assert(ep_screen_init(&screen, profile, sink, boot, id));
     assert(send(&screen, (ep_record){.kind=1}, 0) == 0);
@@ -64,25 +89,5 @@ int main(void) {
     ep_screen_tick(&screen, 380006);
     assert(screen.state == 4 && aborts == 1 && commits == 1);
 
-    // A configured urgent budget bypasses normal cadence, never active staging,
-    // unsupported modes, consumed identity, or a fatal panel failure.
-    uint8_t options[44] = {0}; memcpy(options, digest, 32);
-    options[32] = 1; options[33] = 2;
-    ep_put_le(options + 36, 180000, 4); ep_put_le(options + 40, 30000, 4);
-    tx = (ep_record){.kind=13, .epoch=1, .id=3, .size=44, .payload=options};
-    screen.last_refresh = 380006;
-    assert(send(&screen, tx, 400006) == 6 && begins == 2);
-    options[33] = 1; // partial is not implemented by this adapter
-    assert(send(&screen, tx, 410006) == 12 && begins == 2);
-    options[33] = 2; options[34] = 1;
-    assert(send(&screen, tx, 410006) == 12 && begins == 2);
-    options[34] = 0;
-    assert(send(&screen, tx, 410006) == 0 && begins == 3);
-    tx.id = 4;
-    assert(send(&screen, tx, 410007) == 3 && begins == 3);
-    assert(send(&screen, (ep_record){.kind=8, .epoch=1}, 410008) == 0);
-    tx.id = 3;
-    assert(send(&screen, tx, 410009) == 4 && begins == 3);
-    screen.fatal = true; tx.id = 4;
-    assert(send(&screen, tx, 410010) == 11 && begins == 3);
+    urgent_full_guard(&screen, digest);
 }
