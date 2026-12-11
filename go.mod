@@ -7,6 +7,7 @@ toolchain go1.27.5
 require (
 	github.com/go-text/typesetting v0.3.5
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
+	github.com/srwiley/scanx v0.0.0-20190309010443-e94503791388
 	github.com/tdewolff/canvas v0.0.0-20261118111642-891200a8cf2b
 	github.com/tdewolff/parse/v2 v2.25.0
 	go.bug.st/serial v1.8.0
@@ -28,7 +29,6 @@ require (
 	github.com/go-fonts/latin-modern v0.3.3 // indirect
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
 	github.com/srwiley/rasterx v0.0.0-20261128054241-78f2104be592 // indirect
-	github.com/srwiley/scanx v0.0.0-20190309010443-e94503791388 // indirect
 	github.com/tdewolff/font v0.0.0-20261010204837-88a7f6b56918 // indirect
 	github.com/tdewolff/minify/v2 v2.25.0 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect

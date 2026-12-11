@@ -32,6 +32,7 @@ optional exporter, GUI, GPU or command in upstream repositories.
 | Text shaping | github.com/go-text/typesetting v0.3.4 | native Go shaping; Unlicense OR BSD-3-Clause |
 | Bidi | github.com/benoitkugler/textprocessing v0.0.6, fribidi package | LGPL-2.1; preserve license/source/rebuild route for distribution |
 | Embedded font | golang.org/x/image/font/gofont | fixed Go font bytes; retain font license |
+| Small dashboard text | X11 Misc Fixed 6×13 | Embedded cell outlines for regular 11–13px labels. [Source, conversion and notice](../engine/fontdata/X11-FIXED-NOTICE) |
 
 This table records directly inspected boundaries, not a claim that all transitives
 have been exhaustively audited. Before release, inventory the actual imports

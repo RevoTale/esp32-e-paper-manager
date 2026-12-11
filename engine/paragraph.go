@@ -6,14 +6,12 @@ import (
 	"github.com/RevoTale/esp32-e-paper-manager/engine/dom"
 	"github.com/RevoTale/esp32-e-paper-manager/engine/geometry"
 	"github.com/tdewolff/canvas"
-	canvastext "github.com/tdewolff/canvas/text"
 )
 
 type paragraph struct {
 	scene         *scene
 	root          *element
 	text          *canvas.RichText
-	faces         map[*element]*canvas.FontFace
 	owners        map[*canvas.FontFace]*element
 	objects       map[*canvas.Canvas]*element
 	boundaries    map[*canvas.Canvas]inlineBoundary
@@ -29,7 +27,7 @@ func (s *scene) layoutInline(root *element, nodes []*dom.Node, x, y, width float
 	if len(nodes) == 0 {
 		return 0, nil
 	}
-	p := &paragraph{scene: s, root: root, faces: make(map[*element]*canvas.FontFace), owners: make(map[*canvas.FontFace]*element), objects: make(map[*canvas.Canvas]*element), width: width}
+	p := &paragraph{scene: s, root: root, owners: make(map[*canvas.FontFace]*element), objects: make(map[*canvas.Canvas]*element), width: width}
 	p.x, p.y = x, y
 	p.boundaries = make(map[*canvas.Canvas]inlineBoundary)
 	p.text = canvas.NewRichText(p.face(root))
@@ -45,14 +43,8 @@ func (s *scene) layoutInline(root *element, nodes []*dom.Node, x, y, width float
 }
 
 func (p *paragraph) face(e *element) *canvas.FontFace {
-	if face := p.faces[e]; face != nil {
-		return face
-	}
-	face := p.scene.fonts.face(e.css)
-	if e.direction == "rtl" {
-		face.Direction = canvastext.RightToLeft
-	}
-	p.faces[e], p.owners[face] = face, e
+	face := p.scene.fonts.elementFace(e)
+	p.owners[face] = e
 	return face
 }
 

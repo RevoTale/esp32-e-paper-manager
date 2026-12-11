@@ -37,7 +37,7 @@ func (s *scene) layoutListMarker(e *element) (float64, error) {
 		return 0, nil
 	}
 	content := e.contentRect()
-	width := s.fonts.face(e.css).TextWidth(marker)
+	width := s.fonts.elementFace(e).TextWidth(marker)
 	baseline, hasLine := e.baseline, e.hasLine
 	height, err := s.layoutInline(e, []*dom.Node{{Text: marker}}, content.X-width-8, content.Y, width)
 	// An outside marker must not replace the content's last in-flow baseline.

@@ -26,7 +26,7 @@ func (p *painter) borderRing(e *element, area geometry.Rect, radius float64, cli
 		style.FillRule = canvas.EvenOdd
 		style.Fill = canvas.Paint{Color: color.RGBAModel.Convert(e.css.Color("border-" + side + "-color")).(color.RGBA)}
 		partition := clip{area: area, border: b, side: i + 1}
-		if err := p.drawPath(ring, style, canvas.Identity.Translate(area.X, area.Y), append(clips, partition)); err != nil {
+		if err := p.drawPath(ring, style, canvas.Identity.Translate(area.X, area.Y), append(clips, partition), rasterizeShape); err != nil {
 			return err
 		}
 	}

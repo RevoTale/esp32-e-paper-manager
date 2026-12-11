@@ -10,7 +10,7 @@ import (
 func (s *scene) intrinsic(e *element) (geometry.Intrinsic, error) {
 	result := geometry.Intrinsic{}
 	line := 0.0
-	face := s.fonts.face(e.css)
+	face := s.fonts.elementFace(e)
 	for _, node := range e.node.Children {
 		if node.Tag == "" {
 			line += face.TextWidth(node.Text)

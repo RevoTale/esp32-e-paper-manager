@@ -17,6 +17,7 @@ LABEL org.opencontainers.image.source="https://github.com/RevoTale/esp32-e-paper
     org.opencontainers.image.licenses="MIT" \
     org.opencontainers.image.revision="${VCS_REF}"
 COPY --from=build /tmp/epaper-manager /usr/local/bin/epaper-manager
+COPY engine/fontdata/X11-FIXED-NOTICE /usr/share/epaper/notices/X11-FIXED-NOTICE
 COPY build/runtime-firmware/bootloader.bin build/runtime-firmware/partition-table.bin \
     build/runtime-firmware/firmware.bin build/runtime-firmware/KIT_SHA256SUMS build/runtime-firmware/WAVESHARE-NOTICE /usr/share/epaper/firmware/
 COPY --from=build --chown=65532:65532 /tmp/manager-state/ /

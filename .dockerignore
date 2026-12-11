@@ -25,4 +25,6 @@ build/runtime-firmware/*
 !internal/adminserver/index.html
 !build/runtime-firmware/KIT_SHA256SUMS
 !internal/panelcatalog/catalog.def
+!engine/fontdata/fixed-6x13.ttf
+!engine/fontdata/X11-FIXED-NOTICE
 !build/runtime-firmware/WAVESHARE-NOTICE
