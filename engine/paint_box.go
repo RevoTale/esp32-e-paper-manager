@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"math"
+
 	"github.com/RevoTale/esp32-e-paper-manager/engine/geometry"
 	"github.com/tdewolff/canvas"
 )
@@ -44,7 +46,11 @@ func (p *painter) paintContent(e *element) error {
 	}
 	for _, glyph := range e.glyphs {
 		world := canvas.Identity.Translate(glyph.x, glyph.y).Scale(1, -1).Mul(glyph.view)
-		if err := p.drawPath(glyph.path, glyph.style, world, clips); err != nil {
+		if e.textFace.Font == p.scene.fonts.pixel {
+			world[0][2] = math.Round(world[0][2])
+			world[1][2] = math.Floor(world[1][2])
+		}
+		if err := p.drawPath(glyph.path, glyph.style, world, clips, rasterizeGlyph); err != nil {
 			return err
 		}
 	}

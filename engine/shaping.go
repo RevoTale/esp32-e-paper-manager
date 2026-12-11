@@ -118,6 +118,11 @@ func (p *paragraph) placeGlyph(span canvas.TextSpan, path capturedPath, x, y, ba
 	// The Canvas glyph matrix uses upward Y; our stored paragraph origin uses
 	// downward Y. Replace only its baseline, retaining shaped offsets and rotation.
 	view := canvas.Identity.Translate(0, -baseline-oldBaseline).Mul(path.view)
+	if span.Face.Font == p.scene.fonts.pixel {
+		// The bitmap strike uses the CSS baseline. Snap once after all
+		// relative positioning instead of inheriting Canvas's earlier snap.
+		view = canvas.Identity.Translate(span.X, -baseline)
+	}
 	e.glyphs = append(e.glyphs, glyphPaint{path.path, path.style, view, x, y})
 	m := span.Face.Metrics()
 	fragment := geometry.Rect{X: x + span.X, Y: y + baseline - m.Ascent, Width: span.Width, Height: m.Ascent + m.Descent}

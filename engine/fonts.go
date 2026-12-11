@@ -1,6 +1,8 @@
 package engine
 
 import (
+	_ "embed"
+
 	"github.com/RevoTale/esp32-e-paper-manager/engine/style"
 	"github.com/tdewolff/canvas"
 	"golang.org/x/image/font/gofont/gobold"
@@ -13,13 +15,24 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-type fonts struct{ regular, mono *canvas.FontFamily }
+//go:embed fontdata/fixed-6x13.ttf
+var fixed6x13 []byte
+
+type fonts struct {
+	regular, mono *canvas.FontFamily
+	pixel         *canvas.Font
+}
 
 // Each renderer owns its font/shaping objects. A renderer's admission gate
 // serializes access; concurrent callers never race a dependency's glyph cache.
 // https://pkg.go.dev/golang.org/x/image/font/gofont
 func loadFonts() (fonts, error) {
 	f := fonts{regular: canvas.NewFontFamily("Go"), mono: canvas.NewFontFamily("Go Mono")}
+	var err error
+	f.pixel, err = canvas.LoadFont(fixed6x13, 0, canvas.FontRegular)
+	if err != nil {
+		return fonts{}, err
+	}
 	for _, source := range []struct {
 		family *canvas.FontFamily
 		data   []byte

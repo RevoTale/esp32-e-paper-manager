@@ -10,7 +10,14 @@ import (
 	"github.com/tdewolff/canvas/renderers/rasterizer"
 )
 
-func (p *painter) drawPath(path *canvas.Path, style canvas.Style, world canvas.Matrix, clips []clip) error {
+type pathRasterizer func(*image.RGBA, *canvas.Path, canvas.Style, canvas.Matrix)
+
+func rasterizeShape(tile *image.RGBA, path *canvas.Path, style canvas.Style, view canvas.Matrix) {
+	ras := rasterizer.FromImage(tile, canvas.DPMM(1), canvas.LinearColorSpace{})
+	ras.RenderPath(path, style, view)
+}
+
+func (p *painter) drawPath(path *canvas.Path, style canvas.Style, world canvas.Matrix, clips []clip, rasterize pathRasterizer) error {
 	b := path.Copy().Transform(world).FastBounds()
 	area := geometry.Rect{X: b.X0, Y: b.Y0, Width: b.W(), Height: b.H()}
 	bounds := pixelBounds(area, clips).Intersect(p.target.Bounds())
@@ -25,9 +32,8 @@ func (p *painter) drawPath(path *canvas.Path, style canvas.Style, world canvas.M
 		return err
 	}
 	defer func() { p.temporary -= len(tile.Pix) }()
-	ras := rasterizer.FromImage(tile, canvas.DPMM(1), canvas.LinearColorSpace{})
 	view := canvas.Identity.Translate(-float64(bounds.Min.X), float64(bounds.Max.Y)).Scale(1, -1).Mul(world)
-	ras.RenderPath(path, style, view)
+	rasterize(tile, path, style, view)
 	return p.composite(tile, bounds, clips)
 }
 
@@ -52,5 +58,5 @@ func (p *painter) fillRect(area geometry.Rect, radius float64, fill color.NRGBA,
 	style := canvas.DefaultStyle
 	style.Fill = canvas.Paint{Color: color.RGBAModel.Convert(fill).(color.RGBA)}
 	path := canvas.RoundedRectangle(area.Width, area.Height, radius)
-	return p.drawPath(path, style, canvas.Identity.Translate(area.X, area.Y), clips)
+	return p.drawPath(path, style, canvas.Identity.Translate(area.X, area.Y), clips, rasterizeShape)
 }

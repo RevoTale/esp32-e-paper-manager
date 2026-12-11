@@ -1,0 +1,13 @@
+X11 Misc Fixed 6x13
+
+Original BDF notice: "Public domain font.  Share and enjoy."
+Source and contributor history: https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html
+Archive: https://www.cl.cam.ac.uk/~mgk25/download/ucs-fonts.tar.gz
+Member: 6x13.bdf
+BDF SHA-256: d00cf1cbaed055bb91d11c80e063d5d2d3b66552a7f2ead7161ee3780f9123f0
+
+The bundled TrueType outlines trace the source bitmap cells. Conversion used
+Bits'N'Picas v2.2.2 (https://github.com/kreativekorp/bitsnpicas/releases/tag/v2.2.2).
+JAR SHA-256: 22685a52bc1a7f26680f80197548e74dc61a9f58eb083d6f700220a48a1165a6
+Command: java -Djava.awt.headless=true -jar BitsNPicas.jar convertbitmap -f ttf -o fixed-6x13.ttf 6x13.bdf
+Distributed TTF SHA-256: 7d7ee6a8ef6cf0a35eb1937fd3cc798aea4b670f5c1adb62f90d450370930ddc

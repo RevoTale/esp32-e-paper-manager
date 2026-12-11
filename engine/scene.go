@@ -9,6 +9,7 @@ import (
 	"github.com/RevoTale/esp32-e-paper-manager/engine/geometry"
 	"github.com/RevoTale/esp32-e-paper-manager/engine/style"
 	"github.com/RevoTale/esp32-e-paper-manager/renderdiag"
+	"github.com/tdewolff/canvas"
 )
 
 type element struct {
@@ -20,6 +21,7 @@ type element struct {
 	x, y      float64
 	hidden    bool
 	direction string
+	textFace  *canvas.FontFace
 	glyphs    []glyphPaint
 	fragments []geometry.Rect
 	baseline  float64 // Last in-flow line baseline, relative to the border top.

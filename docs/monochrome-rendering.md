@@ -5,14 +5,44 @@ then converts the final viewport to packed monochrome pixels.
 
 Default conversion uses a fixed luminance threshold of 128: dark pixels become
 black, lighter pixels become white. This preserves solid dark text and fills
-without adding a periodic halftone pattern. Text antialiasing still determines
-edge coverage in the RGBA raster; no resizing or panel-coordinate changes occur.
+without adding a periodic halftone pattern. For text, the renderer strengthens
+partially covered stroke pixels before applying the CSS ink and compositing.
+Images, borders and backgrounds use their usual sampling. The HTML viewport
+and the packed frame have the same pixel dimensions.
 
 Callers that deliberately want gray-tone approximation can use
 `Result.FrameWithMode(ctx, engine.OrderedDither)`. This retains the earlier
 display-anchored Bayer 4x4 pattern. It applies to the complete composited frame,
 not just image tags. Threshold and ordered conversion are pixel-local, so
 changing one area cannot propagate diffusion error into unrelated rows.
+
+## Pixel font for small dashboard text — 2026-12-12
+
+Regular upright text with a computed CSS size from 11 through 13 pixels uses
+the embedded X11 Misc Fixed 6×13 strike at its native size. Each character
+advances six pixels. Layout measures the same face used for drawing, including
+when wrapping, aligning or adding an ellipsis. The final text origin lands on
+the pixel grid after relative positioning. Wider labels may wrap earlier.
+
+Larger headings, bold and italic text keep the existing Go faces. Right-to-left
+text and elements with directly owned text that requires combining marks,
+contextual shaping or unavailable glyphs also use the original face. Images
+keep their original sampling. The change applies when the manager renders HTML,
+so an existing panel can use it after a manager update.
+
+The investigation began with missing strokes in a photographed task list.
+At 11 CSS pixels, the v0.8.0 renderer split a dark gray zero into four ink
+groups and an eight into five. Increasing outline edge coverage connected the
+strokes, but small letters still had uneven weight. The selected bitmap draws
+a zero with one counter, an eight with two and level dots on Ї. The second
+line of the approved sample occupies 143 pixels, compared with 127 in the
+intermediate outline version.
+
+The [packed-frame regression](../engine/pixel_face_test.go) compares every
+pixel against the independent 6×13 source bitmap. Other tests exercise size
+boundaries, width, fallback, light-on-dark text, punctuation and CSS opacity.
+Physical appearance on a specific panel requires verification after deployment.
+See the [font source and conversion details](../engine/fontdata/X11-FIXED-NOTICE).
 
 ## Grain investigation — 2026-10-08
 
