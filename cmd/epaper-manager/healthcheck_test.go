@@ -8,42 +8,37 @@ import (
 )
 
 func TestProducerFileReadiness(t *testing.T) {
-	for _, name := range []string{"api-token", "tls.crt"} {
-		t.Run(name, func(t *testing.T) {
-			dir := t.TempDir()
-			for _, file := range []string{"api-token", "tls.crt"} {
-				if file != name {
-					if err := os.WriteFile(filepath.Join(dir, file), []byte("fixture"), 0600); err != nil {
+	for _, file := range []string{"api-token", "tls.crt"} {
+		for _, state := range []string{"missing", "directory", "empty", "ready"} {
+			t.Run(file+"/"+state, func(t *testing.T) {
+				dir := t.TempDir()
+				for _, name := range []string{"api-token", "tls.crt"} {
+					kind := "ready"
+					if name == file {
+						kind = state
+					}
+					if err := createProbeFixture(filepath.Join(dir, name), kind); err != nil {
 						t.Fatal(err)
 					}
 				}
-			}
-			path := filepath.Join(dir, name)
-			if checkProducerFiles(dir) == nil {
-				t.Fatal("missing file reported ready")
-			}
-			if err := os.Mkdir(path, 0700); err != nil {
-				t.Fatal(err)
-			}
-			if checkProducerFiles(dir) == nil {
-				t.Fatal("directory reported ready")
-			}
-			if err := os.Remove(path); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(path, nil, 0600); err != nil {
-				t.Fatal(err)
-			}
-			if checkProducerFiles(dir) == nil {
-				t.Fatal("empty file reported ready")
-			}
-			if err := os.WriteFile(path, []byte("fixture"), 0600); err != nil {
-				t.Fatal(err)
-			}
-			if err := checkProducerFiles(dir); err != nil {
-				t.Fatal(err)
-			}
-		})
+				if err := checkProducerFiles(dir); (err == nil) != (state == "ready") {
+					t.Fatalf("unexpected readiness result: %v", err)
+				}
+			})
+		}
+	}
+}
+
+func createProbeFixture(path, kind string) error {
+	switch kind {
+	case "missing":
+		return nil
+	case "directory":
+		return os.Mkdir(path, 0700)
+	case "empty":
+		return os.WriteFile(path, nil, 0600)
+	default:
+		return os.WriteFile(path, []byte("fixture"), 0600)
 	}
 }
 
