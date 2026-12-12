@@ -43,6 +43,10 @@ a 180-second policy permits a retry after 12 seconds once other guards have
 expired. An unknown result or a missing interval retains the normal guard.
 You can leave the display powered throughout.
 
+## Container readiness
+
+Use the exec-form Docker healthcheck `["CMD", "/usr/local/bin/epaper-manager", "healthcheck"]` for the default /data mount. The distroless image cannot run shell probes. This command checks that the producer token and public certificate are nonempty regular files before a producer mounts their directory. It does not require an enrolled display or read credential contents.
+
 ## CLI equivalents
 
 Set `EPAPER_ADMIN_PASSWORD` in the operator environment. For a forwarded
