@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -43,5 +44,13 @@ func TestProducerFileReadiness(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestHealthcheckCommandUsesPortableProducerDirectory(t *testing.T) {
+	want := checkProducerFiles("/data/portable/credentials/api")
+	got := run([]string{"healthcheck"})
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("healthcheck command returned %v, expected %v", got, want)
 	}
 }
